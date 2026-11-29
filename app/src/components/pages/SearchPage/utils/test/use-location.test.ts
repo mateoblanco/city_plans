@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { refreshGrantedLocation } from "../use-location";
+import { refreshGrantedLocation, requestLocation, resetLocationSession } from "../use-location";
 
 /** Navegador falso: el permiso dado, la posición que devuelve y la cookie que queda escrita. */
-function browser(state: PermissionState | null, position = { latitude: -34.9011, longitude: -56.1645 }) {
-  const getCurrentPosition = vi.fn((ok: PositionCallback) => ok({ coords: position } as GeolocationPosition));
+function browser(state: PermissionState | null, position = { latitude: -34.9011, longitude: -56.1645 }, error?: number) {
+  const getCurrentPosition = vi.fn((ok: PositionCallback, fail?: PositionErrorCallback | null) =>
+    error === undefined ? ok({ coords: position } as GeolocationPosition) : fail?.({ code: error, PERMISSION_DENIED: 1 } as GeolocationPositionError),
+  );
   const cookies: string[] = [];
   vi.stubGlobal("navigator", {
     permissions: state === null ? undefined : { query: async () => ({ state }) },
@@ -20,7 +22,10 @@ function browser(state: PermissionState | null, position = { latitude: -34.9011,
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  resetLocationSession();
+});
 
 describe("refreshGrantedLocation (la home nunca pide el permiso)", () => {
   it("sin el permiso dado (prompt) o sin Permissions API no toma la ubicación ni escribe nada", async () => {
@@ -41,7 +46,9 @@ describe("refreshGrantedLocation (la home nunca pide el permiso)", () => {
     refreshGrantedLocation(null, refresh);
     await flush();
     expect(getCurrentPosition).toHaveBeenCalledTimes(1);
-    expect(cookies[0]).toMatch(/^loc=-34\.901,-56\.164; path=\//);
+    expect(cookies[0]).toMatch(/^here=-34\.901,-56\.164; path=\/; max-age=120;/);
+    // La cookie vieja (7 días) se borra.
+    expect(cookies[1]).toMatch(/^loc=; path=\/; max-age=0;/);
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
@@ -50,7 +57,7 @@ describe("refreshGrantedLocation (la home nunca pide el permiso)", () => {
     const refreshStill = vi.fn();
     refreshGrantedLocation({ lat: -34.901, lng: -56.165 }, refreshStill);
     await flush();
-    expect(still.cookies).toHaveLength(1);
+    expect(still.cookies[0]).toMatch(/^here=/);
     expect(refreshStill).not.toHaveBeenCalled();
 
     browser("granted", { latitude: -34.92, longitude: -56.165 });
@@ -65,15 +72,60 @@ describe("refreshGrantedLocation (la home nunca pide el permiso)", () => {
     const refresh = vi.fn();
     refreshGrantedLocation({ lat: -34.901, lng: -56.165 }, refresh);
     await flush();
-    expect(withOrigin.cookies[0]).toMatch(/^loc=denied/);
+    expect(withOrigin.cookies[0]).toMatch(/^here=denied/);
     expect(refresh).toHaveBeenCalledTimes(1);
 
     const without = browser("denied");
     const refreshNone = vi.fn();
     refreshGrantedLocation(null, refreshNone);
     await flush();
-    expect(without.cookies[0]).toMatch(/^loc=denied/);
+    expect(without.cookies[0]).toMatch(/^here=denied/);
     expect(without.getCurrentPosition).not.toHaveBeenCalled();
     expect(refreshNone).not.toHaveBeenCalled();
+  });
+});
+
+describe("la ubicación de ahora (Safari dice prompt aunque haya aceptado)", () => {
+  it("pide una posición de hace menos de un minuto como mucho", async () => {
+    const { getCurrentPosition } = browser("prompt");
+    await requestLocation();
+    expect((getCurrentPosition.mock.calls[0] as unknown[])[2]).toMatchObject({ maximumAge: 60000 });
+  });
+
+  it("con prompt, después de obtenerla en esta carga, la toma sin diálogo y vuelve a buscar si se movió", async () => {
+    browser("prompt");
+    await requestLocation();
+    const moved = browser("prompt", { latitude: -34.92, longitude: -56.165 });
+    const refresh = vi.fn();
+    refreshGrantedLocation({ lat: -34.901, lng: -56.165 }, refresh);
+    await flush();
+    expect(moved.getCurrentPosition).toHaveBeenCalledTimes(1);
+    expect(moved.cookies[0]).toMatch(/^here=-34\.92,-56\.165;/);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("con ask (volver a la pestaña con la cookie vencida), la pide aunque diga prompt", async () => {
+    const { getCurrentPosition } = browser("prompt", { latitude: -34.92, longitude: -56.165 });
+    const refresh = vi.fn();
+    refreshGrantedLocation({ lat: -34.901, lng: -56.165 }, refresh, true);
+    await flush();
+    expect(getCurrentPosition).toHaveBeenCalledTimes(1);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("con ask y el permiso negado en el diálogo, guarda denied y vuelve a buscar; otra falla no escribe nada", async () => {
+    const denied = browser("prompt", undefined, 1);
+    const refresh = vi.fn();
+    refreshGrantedLocation({ lat: -34.901, lng: -56.165 }, refresh, true);
+    await flush();
+    expect(denied.cookies[0]).toMatch(/^here=denied/);
+    expect(refresh).toHaveBeenCalledTimes(1);
+
+    const timeout = browser("prompt", undefined, 3);
+    const refreshTimeout = vi.fn();
+    refreshGrantedLocation({ lat: -34.901, lng: -56.165 }, refreshTimeout, true);
+    await flush();
+    expect(timeout.cookies).toEqual([]);
+    expect(refreshTimeout).not.toHaveBeenCalled();
   });
 });

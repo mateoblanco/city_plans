@@ -26,7 +26,7 @@ export async function readParams(searchParams: SearchParams) {
   // Guardados de la cookie espejo de localStorage (la señal de gustos del perfil): se usan en este pedido y no se guardan.
   const jar = await cookies();
   const likes = parseSavedCookie(jar.get(SAVED_COOKIE)?.value);
-  // Ubicación de la persona (cookie `loc`, redondeada a ~100 m; la escribe el cliente): sólo para este pedido.
+  // Ubicación de la persona (cookie `here`, redondeada a ~100 m; la escribe el cliente): sólo para este pedido.
   const userLocation = jar.get(LOCATION_COOKIE)?.value?.slice(0, 50) || null;
   return { query, remove, filters, loc, intent, sub, debug, profile, likes, userLocation };
 }

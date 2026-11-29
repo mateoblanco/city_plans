@@ -250,7 +250,7 @@ const chipFrom = (kind: string, id: string, from: { fromText: boolean; fromFilte
 /**
  * Clave de CHECKS: el texto y, opcional, los parámetros de la URL después de " ?" ("cafés ?f=diet:glutenFree",
  * " ?f=diet:vegan" sin texto). Pisan los --f, --intent y --sub de la línea de comandos. Además de los de la URL (f,
- * intent, sub, remove, loc): cookie, el valor de la cookie `loc` (la ubicación de la persona, `denied` o `skip`), y
+ * intent, sub, remove, loc): cookie, el valor de la cookie `here` (la ubicación de la persona, `denied` o `skip`), y
  * default=1, la ubicación por defecto de /search (cerca mío o pedirla).
  */
 export type CheckKey = {
@@ -280,7 +280,7 @@ export function parseCheckKey(key: string): CheckKey {
   };
 }
 
-// Ubicaciones fijas (la cookie `loc`, 3 decimales): Pocitos, Carrasco (en el borde de la ciudad) y Buenos Aires.
+// Ubicaciones fijas (la cookie `here`, 3 decimales): Pocitos, Carrasco (en el borde de la ciudad) y Buenos Aires.
 const POCITOS = "-34.911,-56.15";
 const CARRASCO = "-34.889,-56.056";
 const BUENOS_AIRES = "-34.603,-58.381";

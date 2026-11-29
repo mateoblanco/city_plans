@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const { q, remove, f, loc, near, intent, sub } = parsed.data;
-    // La misma ubicación que la búsqueda (cookie `loc`, redondeada; no se guarda).
+    // La misma ubicación que la búsqueda (cookie `here`, redondeada; no se guarda).
     const userLocation = request.cookies.get(LOCATION_COOKIE)?.value ?? null;
     const response = await searchPlaces(q, { remove, filters: f, loc, near, userLocation, defaultNear: true, intent, sub, widen: true });
     return Response.json({ widen: response.widen ?? [] });

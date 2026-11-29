@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import Select from "@/components/base/Select/Select";
 import type { SearchLocation } from "@/server/search";
 import { setLocationHref, setNeighborhoodsHref, type ChipRef, type SearchUrl } from "@/components/pages/SearchPage/utils/search-href";
-import { readLocationCookie, requestLocation } from "@/components/pages/SearchPage/utils/use-location";
+import { requestLocation } from "@/components/pages/SearchPage/utils/use-location";
 import { track } from "@/lib/product-analytics/track";
 import styles from "./LocationSelect.module.scss";
 
@@ -43,7 +43,7 @@ const sameValues = (a: string[], b: string[]) => a.length === b.length && a.ever
  * Dónde buscar: "Cerca mío", "Todo Montevideo", "Zona del mapa" (sólo si está activa: sale de "Buscar en esta zona") o
  * uno o más barrios. Cerca mío, todo Montevideo y la zona se excluyen entre sí y con los barrios. La elección se aplica
  * sola al dejar de elegir (APPLY_DELAY_MS), con el popup abierto; cerrarlo aplica enseguida lo pendiente. Cada apertura
- * suma una sola entrada al historial. Elegir "Cerca mío" sin ubicación la pide (aunque antes la haya negado).
+ * suma una sola entrada al historial. Elegir "Cerca mío" siempre pide la ubicación de ahora (aunque antes la haya negado).
  */
 const LocationSelect = (props: Props) => {
   const router = useRouter();
@@ -86,8 +86,9 @@ const LocationSelect = (props: Props) => {
     track("filter_changed", { filter: "location", value: values.join(",") });
     if (values.includes(ALL)) return go(setLocationHref(props.state, "all", props.chips));
     if (!values.includes(NEAR)) return go(setNeighborhoodsHref(props.state, values, props.chips));
-    // Cerca mío: con la ubicación ya en la cookie (o desde la home), directo; si no, se pide acá (el diálogo del navegador).
-    if (props.deferLocation || readLocationCookie()?.kind === "coords") return go(setLocationHref(props.state, "near", props.chips));
+    // Cerca mío: siempre se pide la ubicación de ahora (rápido si el navegador tiene una reciente). Desde la home, directo:
+    // la pide LocationGate en /search.
+    if (props.deferLocation) return go(setLocationHref(props.state, "near", props.chips));
     setLocating(true);
     void requestLocation().then((result) => {
       setLocating(false);

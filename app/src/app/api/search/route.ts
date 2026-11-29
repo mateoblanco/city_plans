@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
     const { q, remove, f, loc, near, intent, sub, debug, profile } = parsed.data;
     // Guardados de la cookie espejo de localStorage (la señal de gustos del perfil): sólo para este pedido.
     const likes = parseSavedCookie(request.cookies.get(SAVED_COOKIE)?.value);
-    // Ubicación de la cookie `loc` (redondeada a ~100 m): sólo para este pedido. Sin `loc` ni barrio, cerca mío como /search.
+    // Ubicación de la cookie `here` (redondeada a ~100 m): sólo para este pedido. Sin `loc` (URL) ni barrio, cerca mío como /search.
     const userLocation = request.cookies.get(LOCATION_COOKIE)?.value ?? null;
     return Response.json(
       await searchPlaces(q, { remove, filters: f, loc, near, userLocation, defaultNear: true, intent, sub, debug: Boolean(debug), likes, profile: profile !== "off" }),

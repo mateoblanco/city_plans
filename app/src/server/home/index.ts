@@ -103,7 +103,7 @@ const savedDeps = (): SavedDeps => ({
 
 /**
  * Las filas de la home con las cookies de la persona (sin caché: son suyas), en este orden: "Guardados" (todos, sin
- * filtrar), "Abierto ahora cerca tuyo" (con la ubicación de la cookie `loc`), las de la franja de ahora (hora de
+ * filtrar), "Abierto ahora cerca tuyo" (con la ubicación de la cookie `here`), las de la franja de ahora (hora de
  * Montevideo), "Para vos" (los guardados como señal de gustos), "Descuentos con <Banco>" (la cookie `cards`) y las de
  * siempre. Todas menos "Guardados" sólo con lugares abiertos ahora y, salvo "Para vos" y "cerca tuyo" (que manda la
  * distancia), reordenadas con la afinidad de "Para vos" (en memoria, sin otra consulta). Sin repetir lugares entre ellas

@@ -50,7 +50,7 @@ import type { ResolvedBy } from '@/lib/product-analytics/events'
 export type SearchDeps = { store: PlacesStore; cache: SearchCache }
 /**
  * filters: `f` de la URL (barra de filtros); loc: `loc` de la URL (near, all o una zona; location.ts); near: el
- * `near=lat,lng` viejo, que cuenta como `loc=near` (su coordenada se ignora); userLocation: la cookie `loc` (la
+ * `near=lat,lng` viejo, que cuenta como `loc=near` (su coordenada se ignora); userLocation: la cookie `here` (la
  * ubicación de la persona, redondeada, `denied` o `skip`); intent / sub: intención y sub-filtros.
  */
 export type SearchOptions = {

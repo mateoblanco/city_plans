@@ -211,8 +211,8 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
         </p>
         <ul>
           <li>
-            Se guarda <strong>aproximada</strong>, redondeada a unos 100 metros, en una cookie de tu navegador, durante 7
-            días (se renueva cuando volvés con el permiso dado).
+            Se guarda <strong>aproximada</strong>, redondeada a unos 100 metros, en una cookie de tu navegador, durante 2
+            minutos: lo justo para la búsqueda que hacés en ese momento. En cada búsqueda cerca tuyo se vuelve a tomar.
           </li>
           <li>
             Viaja a nuestro servidor con cada búsqueda para ordenar los lugares por distancia. No se guarda en el servidor
@@ -353,10 +353,10 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
             [<code key="n">cityPlans.cards</code>, "Almacenamiento local", "Tus tarjetas (banco y débito o crédito).", "Hasta que las borres"],
             [<code key="n">cards</code>, "Cookie", "Copia de tus tarjetas para mostrarte sus descuentos.", "1 año"],
             [
-              <code key="n">loc</code>,
+              <code key="n">here</code>,
               "Cookie",
               "Tu ubicación aproximada (unos 100 m), o que no diste permiso o que no se pudo obtener.",
-              "7 días con ubicación; 1 año si no diste permiso; hasta cerrar el navegador si no se pudo obtener",
+              "2 minutos con ubicación; 1 año si no diste permiso; hasta cerrar el navegador si no se pudo obtener",
             ],
             [<code key="n">cityPlans.welcome</code>, "Almacenamiento local", "Que ya viste la bienvenida de la home.", "Hasta que lo borres"],
           ]}
@@ -377,7 +377,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
         head={["Qué", "Dónde", "Cuánto tiempo"]}
         rows={[
           ["Guardados, tarjetas y bienvenida", "Tu navegador", "Hasta que los borres (las cookies espejo, 1 año)"],
-          ["Ubicación aproximada", "Tu navegador", "7 días; si no diste permiso, 1 año"],
+          ["Ubicación aproximada", "Tu navegador", "2 minutos; si no diste permiso, 1 año"],
           ["Clave del día para el código anónimo", "Nuestra base", "Se borra a la 1 de la mañana del día siguiente"],
           ["Registros de visitas a fichas (con el código anónimo)", "Nuestra base", "90 días"],
           ["Totales de visitas por lugar y por día", "Nuestra base", "Sin plazo (no identifican a nadie)"],

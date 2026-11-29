@@ -786,7 +786,7 @@ describe('barra de filtros y cerca mío', () => {
     }
   })
 
-  // Cordón: dentro de Montevideo. La URL nunca lleva la coordenada: viene de la cookie `loc`.
+  // Cordón: dentro de Montevideo. La URL nunca lleva la coordenada: viene de la cookie `here`.
   const CORDON = '-34.905,-56.185'
   const cafes = (count: number, distance: number, prefix: string) =>
     Array.from({ length: count }, (_, index) => row({ id: `${prefix}-${index}`, categories: ['cafe'], distance: distance + index * 10 }))

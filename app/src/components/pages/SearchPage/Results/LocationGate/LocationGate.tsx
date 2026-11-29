@@ -18,7 +18,7 @@ type Props = {
 /**
  * La búsqueda necesita la ubicación (location.kind = 'ask'): el skeleton (y "Buscando cerca tuyo…" en la región viva)
  * mientras el navegador pregunta. Nunca muestra resultados de todo Montevideo mientras tanto. Con la respuesta queda la
- * cookie `loc` (la ubicación redondeada, `denied` o `skip`) y se vuelve a pedir la misma búsqueda: cerca mío o, si la
+ * cookie `here` (la ubicación redondeada, `denied` o `skip`) y se vuelve a pedir la misma búsqueda: cerca mío o, si la
  * negó, todo Montevideo (y no se le vuelve a pedir sola).
  */
 const LocationGate = (props: Props) => {

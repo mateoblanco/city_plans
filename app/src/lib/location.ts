@@ -7,9 +7,10 @@ import { roundCoord } from "./coords";
  * Montevideo) o una zona del mapa `s,w,n,e` (3 decimales, redondeada hacia afuera). Sin `loc`, la ubicación por defecto
  * la resuelve el servidor (server/search/location.ts).
  *
- * Cookie `loc`: la ubicación de la persona redondeada a 3 decimales (~100 m), `denied` (negó el permiso: no se vuelve a
+ * Cookie `here`: la ubicación de la persona redondeada a 3 decimales (~100 m), `denied` (negó el permiso: no se vuelve a
  * pedir solo) o `skip` (falló o tardó: no se vuelve a pedir en esta sesión). La escribe sólo el cliente; la lee el
- * servidor en cada pedido de búsqueda y nunca se guarda.
+ * servidor en cada pedido de búsqueda y nunca se guarda. Las coordenadas son sólo transporte: viven lo justo para el
+ * pedido que sigue, así una búsqueda "cerca mío" nunca usa una posición vieja (la persona se mueve).
  */
 
 export type LatLng = { lat: number; lng: number };
@@ -18,9 +19,11 @@ export type Bounds = { south: number; west: number; north: number; east: number 
 export type LocationChoice = { kind: "near" } | { kind: "all" } | { kind: "zone"; bounds: Bounds };
 export type UserLocation = ({ kind: "coords" } & LatLng) | { kind: "denied" } | { kind: "skip" };
 
-export const LOCATION_COOKIE = "loc";
-/** Con coordenadas, 7 días (se renueva en cada visita con permiso); negado, un año; `skip`, sólo la sesión. */
-export const LOCATION_COOKIE_MAX_AGE = { coords: 7 * 24 * 60 * 60, denied: 365 * 24 * 60 * 60 } as const;
+export const LOCATION_COOKIE = "here";
+/** El nombre viejo, que guardaba las coordenadas 7 días: el cliente lo borra al escribir la cookie nueva. */
+export const LEGACY_LOCATION_COOKIE = "loc";
+/** Con coordenadas, 2 minutos (lo justo para la búsqueda que sigue); negado, un año; `skip`, sólo la sesión. */
+export const LOCATION_COOKIE_MAX_AGE = { coords: 2 * 60, denied: 365 * 24 * 60 * 60 } as const;
 
 /** Montevideo con margen: una zona se recorta a esto y una que cae afuera se descarta. */
 export const MONTEVIDEO_BOUNDS: Bounds = { south: -35.05, west: -56.6, north: -34.6, east: -55.9 };
