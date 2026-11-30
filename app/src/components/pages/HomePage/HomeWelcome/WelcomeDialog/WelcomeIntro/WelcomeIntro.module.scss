@@ -1,0 +1,63 @@
+// Presentación de la bienvenida: tres puntos, cada uno con su ícono en un círculo, título y una línea.
+
+.points {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  list-style: none;
+  margin: 0;
+  padding: 8px 0 0;
+}
+
+.point {
+  align-items: flex-start;
+  display: flex;
+  gap: 14px;
+}
+
+.icon {
+  background-color: var(--color-surface-muted);
+  border-radius: 50%;
+  flex-shrink: 0;
+  height: 40px;
+  position: relative;
+  width: 40px;
+
+  // El ícono es una máscara del color del texto, centrada en el círculo.
+  &::after {
+    background-color: var(--color-text);
+    content: "";
+    height: 18px;
+    inset: 0;
+    margin: auto;
+    mask: var(--icon) center / contain no-repeat;
+    position: absolute;
+    width: 18px;
+  }
+
+  &[data-icon="search"] {
+    --icon: url("/icons/search.svg");
+  }
+
+  &[data-icon="discount"] {
+    --icon: url("/icons/discount.svg");
+  }
+
+  &[data-icon="heart"] {
+    --icon: url("/icons/heart.svg");
+  }
+}
+
+.title {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 22px;
+  margin: 0 0 2px;
+}
+
+.text {
+  color: var(--color-text-muted);
+  font-size: 16px;
+  line-height: 22px;
+  margin: 0;
+}

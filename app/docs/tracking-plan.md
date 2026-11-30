@@ -96,4 +96,4 @@ Valores de `origin` (ninguno coincide con un valor de `tab`, y `events.test.ts` 
 | --- | --- | --- |
 | `location_permission` | El resultado de pedir la ubicación con el diálogo del navegador (`requestLocation`). Si falla o se vence el tiempo, no se manda. | `result`: `granted` o `denied`. |
 | `welcome_completed` | La bienvenida termina con "Listo", o se cierra después de confirmar tarjetas con "Siguiente". | `cards`: las tarjetas confirmadas (`itau.credit`, `brou.debit`). Vacío si se salteó el paso 1. Nunca los lugares. |
-| `welcome_skipped` | La bienvenida se cierra con "Saltear" en el último paso, Escape o el fondo, sin tarjetas confirmadas. | `step`: el paso donde se cerró (`cards` o `places`). |
+| `welcome_skipped` | La bienvenida se cierra con "Saltear" en el último paso, Escape o el fondo, sin tarjetas confirmadas. | `step`: el paso donde se cerró (`intro`, `cards` o `places`). |

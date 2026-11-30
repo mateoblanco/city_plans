@@ -15,6 +15,10 @@ type Props = {
   description?: string;
   /** El paso actual (en un diálogo de varios pasos): al cambiar, el foco va al título nuevo y el lector lo anuncia. */
   step?: string;
+  /** Imagen decorativa arriba del título (p. ej. el logo en la presentación de la bienvenida); no se anuncia. */
+  icon?: ReactNode;
+  /** Título más grande y centrado, con la descripción (p. ej. la presentación de la bienvenida). */
+  centered?: boolean;
   /** Botones de abajo: quedan fijos mientras el contenido hace scroll. */
   footer?: ReactNode;
   children: ReactNode;
@@ -40,7 +44,12 @@ const Dialog = (props: Props) => {
       <DialogBase.Portal>
         <DialogBase.Backdrop className={styles.backdrop} />
         <DialogBase.Popup className={styles.popup} initialFocus={titleRef}>
-          <div className={styles.header}>
+          <div className={styles.header} data-centered={props.centered || undefined}>
+            {props.icon && (
+              <div className={styles.icon} aria-hidden>
+                {props.icon}
+              </div>
+            )}
             <DialogBase.Title ref={titleRef} tabIndex={-1} className={styles.title}>
               {props.eyebrow && <span className={styles.eyebrow}>{props.eyebrow}</span>}
               {props.title}

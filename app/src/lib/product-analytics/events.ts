@@ -99,7 +99,7 @@ export type ProductEvents = {
 
   location_permission: { result: "granted" | "denied" };
   welcome_completed: { cards: string[] };
-  welcome_skipped: { step: "cards" | "places" };
+  welcome_skipped: { step: "intro" | "cards" | "places" };
 };
 
 export type ProductEvent = keyof ProductEvents;
