@@ -43,7 +43,7 @@ describe("cuándo aparece la bienvenida", () => {
     const withSaved = memoryStorage({ [SAVED_KEY]: JSON.stringify([{ id: id(1), savedAt: "2026-10-01T00:00:00.000Z" }]) });
     expect(shouldShowWelcome(withSaved)).toBe(false);
     expect(withSaved.data.get(WELCOME_KEY)).toBe("1");
-    const withCards = memoryStorage({ [MY_CARDS_KEY]: JSON.stringify(["itau.credit"]) });
+    const withCards = memoryStorage({ [MY_CARDS_KEY]: JSON.stringify(["itau"]) });
     expect(shouldShowWelcome(withCards)).toBe(false);
     expect(withCards.data.get(WELCOME_KEY)).toBe("1");
   });

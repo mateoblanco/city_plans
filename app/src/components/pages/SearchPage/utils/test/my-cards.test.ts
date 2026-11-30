@@ -27,15 +27,17 @@ const broken = {
 describe("guardar mis tarjetas", () => {
   it("guarda sólo las válidas y las lee igual", () => {
     const storage = memoryStorage();
-    expect(setMyCards(["itau.credit", "banco.debit", "brou.debit", "itau.credit"], storage)).toBe(true);
-    expect(JSON.parse(storage.data.get(MY_CARDS_KEY)!)).toEqual(["itau.credit", "brou.debit"]);
-    expect(readMyCards(storage)).toEqual(["itau.credit", "brou.debit"]);
+    expect(setMyCards(["itau", "banco", "brou", "itau"], storage)).toBe(true);
+    expect(JSON.parse(storage.data.get(MY_CARDS_KEY)!)).toEqual(["itau", "brou"]);
+    expect(readMyCards(storage)).toEqual(["itau", "brou"]);
   });
 
   it("reemplaza las anteriores", () => {
     const storage = memoryStorage({ [MY_CARDS_KEY]: JSON.stringify(["itau.credit"]) });
-    setMyCards(["santander.debit"], storage);
-    expect(readMyCards(storage)).toEqual(["santander.debit"]);
+    // Lo guardado con el formato viejo se lee por banco.
+    expect(readMyCards(storage)).toEqual(["itau"]);
+    setMyCards(["santander"], storage);
+    expect(readMyCards(storage)).toEqual(["santander"]);
   });
 
   it("sin localStorage (o roto, o con basura) no hay tarjetas y guardar da false", () => {
@@ -43,7 +45,7 @@ describe("guardar mis tarjetas", () => {
     expect(readMyCards(broken)).toEqual([]);
     expect(readMyCards(memoryStorage({ [MY_CARDS_KEY]: "{roto" }))).toEqual([]);
     expect(readMyCards(memoryStorage({ [MY_CARDS_KEY]: '{"a":1}' }))).toEqual([]);
-    expect(setMyCards(["itau.credit"], null)).toBe(false);
-    expect(setMyCards(["itau.credit"], broken)).toBe(false);
+    expect(setMyCards(["itau"], null)).toBe(false);
+    expect(setMyCards(["itau"], broken)).toBe(false);
   });
 });

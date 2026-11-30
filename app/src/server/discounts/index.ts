@@ -5,25 +5,22 @@ import { groupBenefits, type PlaceDiscountProvider } from './benefits'
 import { discountProvidersQuery, placeBenefitsQuery, type BenefitRow } from './queries'
 import { byProviderOrder, isDiscountProvider, providerName } from './selection'
 
-/** Una fila del panel "Descuentos": el proveedor y los tipos de tarjeta de sus beneficios (con "other"). */
-export type DiscountProviderOption = { id: string; name: string; cardTypes: string[] }
+/** Un chip del panel "Descuentos": el proveedor. */
+export type DiscountProviderOption = { id: string; name: string }
 
 export type { PlaceBenefit, PlaceDiscountProvider } from './benefits'
 
 /**
- * Proveedores con algún beneficio que cuenta, en el orden de la config, con los tipos de tarjeta que tienen: las filas
- * del panel "Descuentos" de la barra. Cambian sólo con una corrida del backoffice.
+ * Proveedores con algún beneficio que cuenta, en el orden de la config: los chips del panel "Descuentos" de la barra y
+ * de la bienvenida. Cambian sólo con una corrida del backoffice.
  */
 export async function activeDiscountProviders(): Promise<DiscountProviderOption[]> {
   'use cache: remote'
   cacheLife('hours')
   cacheTag('discount-providers')
   const { rows } = await getDb().execute(discountProvidersQuery())
-  const byProvider = new Map<string, string[]>()
-  for (const row of rows as { id: string; cardType: string }[]) {
-    if (isDiscountProvider(row.id)) byProvider.set(row.id, [...(byProvider.get(row.id) ?? []), row.cardType])
-  }
-  return byProviderOrder([...byProvider].map(([id, cardTypes]) => ({ id, name: providerName(id), cardTypes })), (row) => row.id)
+  const ids = (rows as { id: string }[]).map((row) => row.id).filter(isDiscountProvider)
+  return byProviderOrder(ids, (id) => id).map((id) => ({ id, name: providerName(id) }))
 }
 
 /** Los descuentos de un lugar para su ficha, por proveedor. */

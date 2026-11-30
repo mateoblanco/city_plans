@@ -1258,23 +1258,24 @@ describe('descuentos', () => {
     })
   })
 
-  it('un proveedor y crédito: sólo esos lugares, la card dice sólo ese proveedor y no hay grupos por descuento', async () => {
+  it('un banco: sólo esos lugares, la card dice sólo ese proveedor y no hay grupos por descuento', async () => {
     const { store, calls } = fakeStore(places)
-    const response = await runSearch('', { store, cache: fakeCache().cache }, { now, filters: 'discount:itau.credit', debug: true })
-    expect(calls[0].filters.discounts).toEqual([{ provider: 'itau', card: 'credit' }])
+    const response = await runSearch('', { store, cache: fakeCache().cache }, { now, filters: 'discount:itau', debug: true })
+    expect(calls[0].filters.discounts).toEqual([{ provider: 'itau' }])
     expect(response.debug?.source).toBe('filters')
     expect(response.results.map((result) => result.id)).toEqual(['both', 'itau-only'])
     expect(response.results.every((result) => result.discounts.map((provider) => provider.id).join() === 'itau')).toBe(true)
     expect(response.sections?.some((section) => section.id.startsWith('discount:')) ?? false).toBe(false)
   })
 
-  it('"other" (sin especificar) cumple débito y crédito de su proveedor', async () => {
-    expect(ids(await search('discount:santander.debit'))).toEqual(['santander-other'])
-    expect(ids(await search('discount:santander.credit'))).toEqual(['santander-other'])
+  it('cualquier tipo de tarjeta cuenta: débito, crédito u "other"; un link viejo con el tipo vale por su banco', async () => {
+    expect(ids(await search('discount:bbva'))).toEqual(['bbva-only', 'both'])
+    expect(ids(await search('discount:santander'))).toEqual(['santander-other'])
+    expect(ids(await search('discount:itau.debit'))).toEqual(['both', 'itau-only'])
   })
 
   it('varios: OR entre elecciones; con dos proveedores se agrupa por proveedor y un lugar con los dos va en ambos', async () => {
-    const response = await search('discount:bbva.debit,discount:itau.credit')
+    const response = await search('discount:bbva,discount:itau')
     expect(ids(response)).toEqual(['bbva-only', 'both', 'itau-only'])
     expect(response.sections).toEqual([
       { id: 'discount:itau', title: 'Con descuento Itaú', placeIds: ['both', 'itau-only'], total: 2 },
@@ -1286,8 +1287,8 @@ describe('descuentos', () => {
   })
 
   it('nunca se relaja: sin lugares que cumplan, cero resultados; no cambia el orden', async () => {
-    expect((await search('discount:itau.debit')).results).toEqual([])
+    expect((await search('discount:brou')).results).toEqual([])
     const all = (await search(null)).results.map((result) => result.id).filter((id) => ['both', 'itau-only'].includes(id))
-    expect((await search('discount:itau.credit')).results.map((result) => result.id)).toEqual(all)
+    expect((await search('discount:itau')).results.map((result) => result.id)).toEqual(all)
   })
 })

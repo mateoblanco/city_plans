@@ -38,14 +38,11 @@ describe('parseFilters', () => {
     expect([...filterChipKeys(filters)]).toEqual(['neighborhood:PALERMO', 'nearby:1'])
   })
 
-  it('discount: proveedor y tipo de tarjeta del catálogo, sin repetir; no es un chip ni toca la interpretación', () => {
-    const filters = parseFilters('discount:itau.credit,discount:itau-personal-bank.debit,discount:itau.credit,discount:nubank.credit,discount:bbva.other,discount:bbva,discount:.credit')
-    expect(filters.discounts).toEqual([
-      { provider: 'itau', card: 'credit' },
-      { provider: 'itau-personal-bank', card: 'debit' },
-    ])
+  it('discount: banco del catálogo (también el formato viejo con el tipo), sin repetir; no es un chip ni toca la interpretación', () => {
+    const filters = parseFilters('discount:itau,discount:itau-personal-bank.debit,discount:itau.credit,discount:nubank,discount:bbva.other,discount:.credit')
+    expect(filters.discounts).toEqual([{ provider: 'itau' }, { provider: 'itau-personal-bank' }])
     expect(hasFilters(filters)).toBe(true)
-    expect(hasFilters(parseFilters('discount:nubank.credit'))).toBe(false)
+    expect(hasFilters(parseFilters('discount:nubank'))).toBe(false)
     expect([...filterChipKeys(filters)]).toEqual([])
     const value = emptyInterpretation()
     expect(applyFilters(value, filters)).toEqual(value)

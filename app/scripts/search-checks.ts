@@ -149,9 +149,9 @@ const isDessertPlace = (place: Place) => dessertFitOf(place) === SEARCH_CONFIG.b
 
 const hasDiscount = (place: Place, choices: DiscountChoice[]) => place.discounts.some((discount) => choices.some((choice) => matchesChoice(discount, choice)));
 
-/** Filtro de descuentos: todos cumplen alguna elección (un beneficio "other" cumple débito y crédito). */
+/** Filtro de descuentos: todos tienen algún beneficio (de cualquier tipo de tarjeta) de algún banco elegido. */
 const allWithDiscount = (choices: DiscountChoice[]): Check =>
-  every(`todos con descuento ${choices.map((choice) => `${choice.provider} ${choice.card}`).join(" o ")}`, (place) => hasDiscount(place, choices));
+  every(`todos con descuento ${choices.map((choice) => choice.provider).join(" o ")}`, (place) => hasDiscount(place, choices));
 
 /** La línea "Descuento: …" de cada card dice sólo lo elegido (por id de proveedor, en este orden). */
 const cardDiscountsAre = (ids: string[]): Check => ({
@@ -446,25 +446,25 @@ export const CHECKS: Record<string, Check[]> = {
     { description: "los primeros 5 son de parrilla o carne", test: (places) => places.slice(0, 5).filter((place) => !isMeat(place)).map(name) },
   ],
   "algo sin carne": [nonEmpty, noneInTop(10, "ninguna parrilla ni carne", isMeat)],
-  // Descuentos de la barra, sin texto: un proveedor y crédito; dos proveedores (grupos); "other" cumple débito y crédito.
-  " ?f=discount:itau.credit": [nonEmpty, allWithDiscount([{ provider: "itau", card: "credit" }]), cardDiscountsAre(["itau"]), noDiscountGroups],
-  " ?f=discount:itau.credit,discount:itau-personal-bank.debit": [
+  // Descuentos de la barra, sin texto: un banco; dos bancos (grupos); un link viejo con el tipo vale por su banco.
+  " ?f=discount:itau": [nonEmpty, allWithDiscount([{ provider: "itau" }]), cardDiscountsAre(["itau"]), noDiscountGroups],
+  " ?f=discount:itau,discount:itau-personal-bank": [
     nonEmpty,
-    allWithDiscount([{ provider: "itau", card: "credit" }, { provider: "itau-personal-bank", card: "debit" }]),
-    discountGroups([{ provider: "itau", card: "credit" }, { provider: "itau-personal-bank", card: "debit" }], ["itau", "itau-personal-bank"]),
-    // La Perdiz tiene Itaú crédito e Itaú Personal Bank débito: cuenta para los dos grupos (discountGroups verifica que
-    // cada grupo tome los primeros que cumplen, así que va en cada uno si le alcanza el puesto).
+    allWithDiscount([{ provider: "itau" }, { provider: "itau-personal-bank" }]),
+    discountGroups([{ provider: "itau" }, { provider: "itau-personal-bank" }], ["itau", "itau-personal-bank"]),
+    // La Perdiz tiene Itaú e Itaú Personal Bank: cuenta para los dos grupos (discountGroups verifica que cada grupo tome
+    // los primeros que cumplen, así que va en cada uno si le alcanza el puesto).
     {
       description: "La Perdiz está y cumple los dos proveedores",
       test: (places) => {
         const perdiz = places.find((place) => place.name === "La Perdiz");
         if (!perdiz) return ["no está"];
-        return hasDiscount(perdiz, [{ provider: "itau", card: "credit" }]) && hasDiscount(perdiz, [{ provider: "itau-personal-bank", card: "debit" }]) ? [] : ["no cumple los dos"];
+        return hasDiscount(perdiz, [{ provider: "itau" }]) && hasDiscount(perdiz, [{ provider: "itau-personal-bank" }]) ? [] : ["no cumple los dos"];
       },
     },
   ],
-  " ?f=discount:santander.debit": [nonEmpty, allWithDiscount([{ provider: "santander", card: "debit" }]), includesPlace("Café Butiá")],
-  " ?f=discount:santander.credit": [nonEmpty, allWithDiscount([{ provider: "santander", card: "credit" }]), includesPlace("Café Butiá")],
+  " ?f=discount:santander": [nonEmpty, allWithDiscount([{ provider: "santander" }]), includesPlace("Café Butiá")],
+  " ?f=discount:santander.debit": [nonEmpty, allWithDiscount([{ provider: "santander" }]), includesPlace("Café Butiá"), noDiscountGroups],
   // Texto + intención (los chips de la home y de la barra): la intención de la URL se combina con el texto, que sigue
   // valiendo entero; intención sola sin texto; el texto solo.
   " ?intent=cafes": [nonEmpty, intentFromBar("cafes"), allInIntent("cafes")],

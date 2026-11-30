@@ -28,7 +28,7 @@ const SAMPLES: { [E in ProductEvent]: ProductEvents[E] } = {
   guide_viewed: { guide: 'primera-cita' },
   guide_place_clicked: { place_id: 'p1', slug: 'uno', guide: 'primera-cita', position: 1 },
   location_permission: { result: 'granted' },
-  welcome_completed: { cards: ['itau.credit'] },
+  welcome_completed: { cards: ['itau'] },
   welcome_skipped: { step: 'cards' },
 }
 

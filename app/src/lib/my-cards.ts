@@ -1,37 +1,33 @@
 import { DISCOUNT_PROVIDERS } from "@shared/discounts.ts";
-import { DISCOUNT_CARDS, type DiscountCard } from "./discount-cards";
 
 /**
- * "Mis tarjetas": las tarjetas que la persona dice tener (bienvenida de la home o el último filtro de Descuentos
- * aplicado). Se guardan en localStorage y en una cookie espejo para que el servidor arme las filas "Descuentos con
- * <Banco>" de la home en ese pedido (el servidor no guarda nada). Cada una es `proveedor.tipo` (`itau.credit`), la
- * misma clave que el filtro (`f=discount:itau.credit`, sin el `discount:`). Sin hooks ni zod: lo importan el cliente,
- * server components y rutas.
+ * "Mis tarjetas": los bancos de los que la persona dice tener tarjeta (bienvenida de la home o el último filtro de
+ * Descuentos aplicado). Se guardan en localStorage y en una cookie espejo para que el servidor arme las filas
+ * "Descuentos con <Banco>" de la home en ese pedido (el servidor no guarda nada). Cada una es el id del proveedor
+ * (`itau`), la misma clave que el filtro (`f=discount:itau`, sin el `discount:`). Sin hooks ni zod: lo importan el
+ * cliente, server components y rutas.
  */
 export const MY_CARDS_KEY = "cityPlans.cards";
 export const MY_CARDS_COOKIE = "cards";
 
-/** Como mucho una por proveedor y tipo. */
-export const MAX_MY_CARDS = DISCOUNT_PROVIDERS.length * DISCOUNT_CARDS.length;
+/** Como mucho una por proveedor. */
+export const MAX_MY_CARDS = DISCOUNT_PROVIDERS.length;
 
 const SEPARATOR = ",";
 const PROVIDER_IDS = new Set<string>(DISCOUNT_PROVIDERS.map((provider) => provider.id));
 
-export type MyCard = { provider: string; card: DiscountCard };
+/** Antes se elegía también el tipo (`itau.credit`): las claves viejas (links, cookies, localStorage) valen por su banco. */
+const LEGACY_CARD_SUFFIX = /\.(?:debit|credit)$/;
 
-/** `itau.credit` → tarjeta; null si el proveedor o el tipo no están en el catálogo. */
-export function parseCardKey(raw: string): MyCard | null {
-  const index = raw.lastIndexOf(".");
-  if (index <= 0) return null;
-  const provider = raw.slice(0, index);
-  const card = raw.slice(index + 1);
-  if (!PROVIDER_IDS.has(provider) || !(DISCOUNT_CARDS as readonly string[]).includes(card)) return null;
-  return { provider, card: card as DiscountCard };
+/** `itau` (o `itau.credit`, del formato viejo) → `itau`; null si el proveedor no está en el catálogo. */
+export function providerFromKey(raw: string): string | null {
+  const provider = raw.trim().replace(LEGACY_CARD_SUFFIX, "");
+  return PROVIDER_IDS.has(provider) ? provider : null;
 }
 
-/** Claves válidas del catálogo, sin repetidas, en el orden en que vienen, hasta MAX_MY_CARDS. */
+/** Claves válidas del catálogo (las viejas, pasadas a su banco), sin repetidas, en el orden en que vienen, hasta MAX_MY_CARDS. */
 export function parseMyCardKeys(values: unknown[]): string[] {
-  const keys = values.filter((value): value is string => typeof value === "string" && parseCardKey(value) !== null);
+  const keys = values.flatMap((value) => (typeof value === "string" ? (providerFromKey(value) ?? []) : []));
   return [...new Set(keys)].slice(0, MAX_MY_CARDS);
 }
 

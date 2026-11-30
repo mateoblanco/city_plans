@@ -1,12 +1,12 @@
 import { DISCOUNT_PROVIDERS, type CardType, type DiscountProviderId } from '@shared/discounts.ts'
-import { DISCOUNT_CARDS, type DiscountCard } from '@/lib/discount-cards'
+import { providerFromKey } from '@/lib/my-cards'
 import { DISCOUNTS_CONFIG } from './config'
 
-// Los tipos de tarjeta y availableCards viven en src/lib (también los usa el cliente, DiscountFilter); se reexportan acá.
-export { availableCards, DISCOUNT_CARDS, type DiscountCard } from '@/lib/discount-cards'
-
-/** Una elección del filtro: `f=discount:itau.credit`. No distingue niveles de tarjeta (Platinum, Black…). */
-export type DiscountChoice = { provider: DiscountProviderId; card: DiscountCard }
+/**
+ * Una elección del filtro: `f=discount:itau`. Sólo el banco: cualquier beneficio suyo cuenta (débito, crédito o sin
+ * especificar); la diferencia de porcentaje entre tipos la muestra la ficha.
+ */
+export type DiscountChoice = { provider: DiscountProviderId }
 
 /** Lo que tiene un lugar: un par proveedor y tipo de tarjeta por cada beneficio que cuenta (sin repetir). */
 export type PlaceDiscount = { provider: string; cardType: CardType }
@@ -15,21 +15,16 @@ const PROVIDER_IDS = new Set<string>(DISCOUNT_PROVIDERS.map((provider) => provid
 
 export const isDiscountProvider = (id: string): id is DiscountProviderId => PROVIDER_IDS.has(id)
 
-/** El id de una elección en `f` (sin el `discount:`). */
-export const choiceKey = (choice: DiscountChoice) => `${choice.provider}.${choice.card}`
+/** El id de una elección en `f` (sin el `discount:`): el del proveedor. */
+export const choiceKey = (choice: DiscountChoice) => choice.provider
 
-/** `itau.credit` → elección; null si el proveedor o el tipo no están en el catálogo. */
+/** `itau` (o el formato viejo `itau.credit`, de links y cookies anteriores) → elección; null si no está en el catálogo. */
 export function parseChoice(raw: string): DiscountChoice | null {
-  const index = raw.lastIndexOf('.')
-  if (index <= 0) return null
-  const provider = raw.slice(0, index)
-  const card = raw.slice(index + 1)
-  if (!isDiscountProvider(provider) || !(DISCOUNT_CARDS as readonly string[]).includes(card)) return null
-  return { provider, card: card as DiscountCard }
+  const provider = providerFromKey(raw)
+  return provider && isDiscountProvider(provider) ? { provider } : null
 }
 
-export const matchesChoice = (discount: PlaceDiscount, choice: DiscountChoice) =>
-  discount.provider === choice.provider && (discount.cardType === choice.card || discount.cardType === 'other')
+export const matchesChoice = (discount: PlaceDiscount, choice: DiscountChoice) => discount.provider === choice.provider
 
 /** Posición del proveedor en el orden fijo de la config (los que no están, al final). */
 export function providerRank(id: string): number {

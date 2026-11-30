@@ -70,8 +70,8 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
             mostrarte tu lista y para personalizar la home y las búsquedas (&quot;Para vos&quot;, &quot;Parecido a…&quot;).
           </li>
           <li>
-            <strong>Mis tarjetas:</strong> el banco y el tipo de tarjeta (débito o crédito) que elegís para ver
-            descuentos. Nunca el número de la tarjeta ni ningún otro dato de ella.
+            <strong>Mis tarjetas:</strong> los bancos que elegís para ver sus descuentos. Nunca el número de la
+            tarjeta ni ningún otro dato de ella.
           </li>
           <li>
             <strong>Ubicación aproximada:</strong> solo si nos das permiso (ver <a href="#ubicacion">Tu ubicación</a>).
@@ -174,7 +174,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
             hubo y si había una ubicación disponible (sí o no, nunca cuál).
           </li>
           <li>
-            Si en la bienvenida elegís tus tarjetas, qué bancos y tipos elegiste (débito o crédito), nunca el número.
+            Si en la bienvenida elegís tus tarjetas, qué bancos elegiste, nunca el número.
           </li>
           <li>
             Datos técnicos que agrega Mixpanel: el tipo de navegador, sistema operativo y dispositivo y el tamaño de la
@@ -350,7 +350,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
           rows={[
             [<code key="n">cityPlans.saved</code>, "Almacenamiento local", "Tus guardados y la fecha de cada uno.", "Hasta que los borres"],
             [<code key="n">saved</code>, "Cookie", "Copia de tus guardados (solo los lugares) para personalizar la home y las búsquedas.", "1 año"],
-            [<code key="n">cityPlans.cards</code>, "Almacenamiento local", "Tus tarjetas (banco y débito o crédito).", "Hasta que las borres"],
+            [<code key="n">cityPlans.cards</code>, "Almacenamiento local", "Los bancos de tus tarjetas.", "Hasta que las borres"],
             [<code key="n">cards</code>, "Cookie", "Copia de tus tarjetas para mostrarte sus descuentos.", "1 año"],
             [
               <code key="n">here</code>,

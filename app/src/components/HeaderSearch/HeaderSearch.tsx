@@ -30,8 +30,8 @@ const HeaderSearch = (props: Props) => {
       sticky={!props.searchParams}
       tabs={
         props.searchParams ? (
-          // Mobile: la flecha de volver a la izquierda de la línea de las pestañas. Desde md, sólo las pestañas.
-          <TabsLine below="md">
+          // Mobile: la flecha a la izquierda de la línea de las pestañas, que lleva a la home. Desde md, sólo las pestañas.
+          <TabsLine below="md" backToHome>
             <Suspense fallback={<IntentTabs state={{ q: "" }} bar={null} afterBack />}>
               <SearchTabs searchParams={props.searchParams} />
             </Suspense>

@@ -11,13 +11,13 @@ export const DISCOUNT_ROW_PREFIX = 'discount:'
 
 export const discountRowTitle = (name: string) => `Descuentos con ${name}`
 
-/** El `f` de la fila: "Abierto ahora" (como las demás filas de la home) y los tipos elegidos de ese proveedor. */
+/** El `f` de la fila: "Abierto ahora" (como las demás filas de la home) y ese proveedor. */
 const rowFilters = (choices: DiscountChoice[]) => [OPEN_NOW, ...choices.map((choice) => `discount:${choiceKey(choice)}`)].join(',')
 
 /**
  * "Descuentos con <Banco>": una fila por proveedor de mis tarjetas (la cookie `cards`, ya validada), en el orden de la
- * config, con los lugares que tienen descuento con los tipos elegidos (un beneficio "cualquier tarjeta" cuenta para
- * débito y crédito: lo resuelve el filtro). La búsqueda vacía con el filtro y "Abierto ahora" en todo Montevideo (sólo SQL), como las filas;
+ * config, con los lugares que tienen algún descuento de ese banco (de cualquier tipo de tarjeta: lo resuelve el
+ * filtro). La búsqueda vacía con el filtro y "Abierto ahora" en todo Montevideo (sólo SQL), como las filas;
  * href es su "Ver todos" con los mismos parámetros. Sin caché: dependen de las tarjetas de cada persona. Pasan por
  * assembleHome (mínimo, sin cadenas, sin repetir). Si falla la de un proveedor, las demás salen igual.
  */

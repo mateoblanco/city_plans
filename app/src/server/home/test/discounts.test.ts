@@ -30,30 +30,30 @@ describe('"Descuentos con <Banco>" de la home', () => {
     expect(calls).toEqual([])
   })
 
-  it('una fila por proveedor, en el orden de la config, con los tipos elegidos ("cualquier tarjeta" cuenta)', async () => {
+  it('una fila por proveedor, en el orden de la config, con cualquier tipo de tarjeta', async () => {
     const places = [place('c', [itauCredit]), place('d', [itauDebit]), place('o', [itauAny]), place('b', [brouDebit])]
     const { deps: d, calls } = deps(places)
-    const rows = await homeDiscountRows(d, ['itau.credit', 'brou.debit'], now)
+    const rows = await homeDiscountRows(d, ['itau', 'brou'], now)
     expect(rows.map((entry) => entry.id)).toEqual([`${DISCOUNT_ROW_PREFIX}brou`, `${DISCOUNT_ROW_PREFIX}itau`])
     expect(rows.map((entry) => entry.title)).toEqual(['Descuentos con BROU', 'Descuentos con Itaú'])
-    // Itaú crédito: el de crédito y el de cualquier tarjeta, no el de débito.
-    expect(ids(rows)).toEqual([['b'], ['c', 'o']])
+    // Itaú: crédito, débito y cualquier tarjeta.
+    expect(ids(rows)).toEqual([['b'], ['c', 'd', 'o']])
     // Sin texto, "Abierto ahora" y todo Montevideo, igual que su "Ver todos".
     expect(calls.every((call) => call.filters.openAt?.kind === 'now' && call.filters.openAt.moment.time === '13:00')).toBe(true)
-    expect(rows[1].href).toBe(`/search?f=${encodeURIComponent('open:now,discount:itau.credit')}&loc=all`)
+    expect(rows[1].href).toBe(`/search?f=${encodeURIComponent('open:now,discount:itau')}&loc=all`)
   })
 
-  it('con débito y crédito del mismo banco, una sola fila con los dos', async () => {
+  it('claves viejas (`itau.debit`, `itau.credit`): una sola fila del banco, con el formato nuevo', async () => {
     const { deps: d } = deps([place('c', [itauCredit]), place('d', [itauDebit])])
     const rows = await homeDiscountRows(d, ['itau.debit', 'itau.credit'], now)
     expect(rows).toHaveLength(1)
     expect(ids(rows)).toEqual([['c', 'd']])
-    expect(rows[0].href).toBe(`/search?f=${encodeURIComponent('open:now,discount:itau.debit,discount:itau.credit')}&loc=all`)
+    expect(rows[0].href).toBe(`/search?f=${encodeURIComponent('open:now,discount:itau')}&loc=all`)
   })
 
   it('ignora claves fuera del catálogo', async () => {
     const { deps: d, calls } = deps([place('a', [itauCredit])])
-    expect(await homeDiscountRows(d, ['banco.credit', 'itau.other'], now)).toEqual([])
+    expect(await homeDiscountRows(d, ['banco', 'banco.credit', 'itau.other'], now)).toEqual([])
     expect(calls).toEqual([])
   })
 
@@ -65,14 +65,14 @@ describe('"Descuentos con <Banco>" de la home', () => {
       return candidates(filters, scores)
     })
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    const rows = await homeDiscountRows(d, ['itau.credit', 'brou.debit'], now)
+    const rows = await homeDiscountRows(d, ['itau', 'brou'], now)
     expect(rows.map((entry) => entry.id)).toEqual([`${DISCOUNT_ROW_PREFIX}itau`])
   })
 
   it('pasan por assembleHome: mínimo de 4, sin cadenas y sin repetir los de "Para vos"', async () => {
     const places = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => place(id, [itauCredit]))
     places.push(place('chain', [itauCredit], { brandCount: 5, brandKey: 'chain' }))
-    const [itau] = await homeDiscountRows(deps(places).deps, ['itau.credit'], now)
+    const [itau] = await homeDiscountRows(deps(places).deps, ['itau'], now)
     const forYou = { id: 'for_you', title: 'Para vos', places: itau.places.filter((item) => ['a', 'b'].includes(item.id)), href: null }
     // Con "Para vos" (2 lugares, no sale) la fila de Itaú queda con 4 + los 2: sale completa sin la cadena.
     expect(assembleHome([forYou, itau]).map((entry) => [entry.id, entry.places.length])).toEqual([[`${DISCOUNT_ROW_PREFIX}itau`, 6]])

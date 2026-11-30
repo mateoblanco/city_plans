@@ -28,7 +28,7 @@ export type SearchFilters = {
    */
   tags: TagId[]
   /**
-   * Descuentos (`discount:itau.credit`): lugares con un beneficio de cualquiera de estos proveedor y tipo de tarjeta. No
+   * Descuentos (`discount:itau`): lugares con un beneficio (de cualquier tipo de tarjeta) de alguno de estos bancos. No
    * es parte de la interpretación ni un chip: es sólo filtro y nunca se relaja.
    */
   discounts: DiscountChoice[]
@@ -71,7 +71,7 @@ export function parseFilters(raw: string | null | undefined): SearchFilters {
     else if (kind === 'tag' && FILTER_TAGS.has(id) && !filters.tags.includes(id as TagId)) filters.tags.push(id as TagId)
     else if (kind === 'discount') {
       const choice = parseChoice(id)
-      if (choice && !filters.discounts.some((item) => item.provider === choice.provider && item.card === choice.card)) filters.discounts.push(choice)
+      if (choice && !filters.discounts.some((item) => item.provider === choice.provider)) filters.discounts.push(choice)
     }
   }
   return filters

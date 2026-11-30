@@ -9,11 +9,13 @@ import styles from "./HeaderBack.module.scss";
 /**
  * Mobile: la flecha de volver del header. En la línea de las pestañas, a la izquierda (TabsLine: /search, y la ficha y las
  * guías con el buscador abierto); al lado del input con el buscador plegado (HeaderSearchFolded). Vuelve como "← Volver"
- * de la ficha (goBack); desde su breakpoint no se muestra.
+ * de la ficha (goBack), salvo en /search, que va a la home (toHome); desde su breakpoint no se muestra.
  */
 type Props = {
   /** Desde qué breakpoint no se muestra (el mismo que el compactBelow del Header): md, o ml en la ficha. */
   below?: "md" | "ml";
+  /** Va a la home en vez de volver a la página anterior (/search). */
+  toHome?: boolean;
 };
 
 const HeaderBack = (props: Props) => {
@@ -28,7 +30,7 @@ const HeaderBack = (props: Props) => {
         onlyIcon
         label="Volver"
         icon={<ArrowLeft aria-hidden />}
-        onClick={() => goBack(router)}
+        onClick={() => (props.toHome ? router.push("/") : goBack(router))}
       />
     </div>
   );

@@ -17,16 +17,16 @@ export const placeDiscountsColumn = (place: SQL) => sql`coalesce((
   select jsonb_agg(distinct jsonb_build_object('provider', dp.provider_id, 'cardType', db.card_type))
   ${countedFrom(place)}), '[]'::jsonb)`
 
-/** El lugar tiene un beneficio que cumple alguna elección (un "other" cumple débito y crédito). */
+/** El lugar tiene un beneficio (de cualquier tipo de tarjeta) de alguno de los proveedores elegidos. */
 export function discountFilterSql(place: SQL, choices: DiscountChoice[]): SQL {
-  const options = choices.map((choice) => sql`(dp.provider_id = ${choice.provider} and db.card_type in (${choice.card}, 'other'))`)
-  return sql`exists (select 1 ${countedFrom(place)} and (${sql.join(options, sql` or `)}))`
+  const providers = choices.map((choice) => sql`${choice.provider}`)
+  return sql`exists (select 1 ${countedFrom(place)} and dp.provider_id in (${sql.join(providers, sql`, `)}))`
 }
 
-/** Cada proveedor y tipo de tarjeta con al menos un beneficio que cuenta en un lugar publicado. */
+/** Cada proveedor con al menos un beneficio que cuenta en un lugar publicado. */
 export function discountProvidersQuery(): SQL {
   return sql`
-    select distinct dp.provider_id as id, db.card_type as "cardType"
+    select distinct dp.provider_id as id
     from discount_place_links dl
     join places p on p.id = dl.place_id and p.status = 'published'
     join discount_places dp on dp.id = dl.discount_place_id

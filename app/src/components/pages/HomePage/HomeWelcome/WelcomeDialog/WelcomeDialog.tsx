@@ -22,7 +22,7 @@ type Props = {
 
 const STEPS = {
   intro: { title: "¿A dónde vamos?", description: "Lugares para comer, tomar algo o un café en Montevideo." },
-  cards: { title: "¿Qué tarjetas tenés?", description: "Te mostramos los descuentos que podés usar." },
+  cards: { title: "¿De qué bancos tenés tarjeta?", description: "Te mostramos los descuentos que podés usar." },
   places: { title: "Elegí hasta 3 lugares que te gusten", description: "Así te recomendamos mejores lugares para vos." },
 } as const;
 
@@ -51,8 +51,8 @@ const WelcomeDialog = (props: Props) => {
   const index = counted.indexOf(step);
 
   /**
-   * Analítica de producto: terminada ("Listo", o con tarjetas elegidas en el paso 1) manda las tarjetas (banco y tipo,
-   * `itau.credit`); salteada o cerrada sin elegir nada, el paso. Los lugares elegidos no se mandan (son guardados).
+   * Analítica de producto: terminada ("Listo", o con tarjetas elegidas en el paso 1) manda las tarjetas (ids de banco,
+   * `itau`); salteada o cerrada sin elegir nada, el paso. Los lugares elegidos no se mandan (son guardados).
    */
   const finish = (refresh: boolean, completed = chosenCards.current.length > 0) => {
     if (completed) track("welcome_completed", { cards: chosenCards.current });

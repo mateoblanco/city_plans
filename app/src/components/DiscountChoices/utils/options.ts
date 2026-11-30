@@ -1,23 +1,14 @@
-import { availableCards, type DiscountCard } from "@/lib/discount-cards";
-
-export const CARD_LABELS: Record<DiscountCard, string> = { debit: "Débito", credit: "Crédito" };
-
-/** Un proveedor del panel con los tipos de tarjeta de sus beneficios (con "other", que cuenta como los dos). */
-export type DiscountProvider = { id: string; name: string; cardTypes: string[] };
-
-export type DiscountOption = { key: string; provider: DiscountProvider; card: DiscountCard };
+/** Un proveedor del panel (un chip). */
+export type DiscountProvider = { id: string; name: string };
 
 /**
- * Las filas del panel (un proveedor, sus chips) y las opciones en ese orden. Un tipo sin beneficios no tiene chip,
- * salvo que esté en keep (lo elegido en la URL: así se puede sacar).
+ * Los chips del panel, en el orden de los proveedores, más los elegidos en la URL que ya no tienen beneficios (keep:
+ * así se pueden sacar), al final.
  */
-export function discountRows(providers: DiscountProvider[], keep: string[] = []) {
-  const kept = (provider: DiscountProvider) =>
-    keep.flatMap((key) => (key.startsWith(`${provider.id}.`) ? [key.slice(provider.id.length + 1) as DiscountCard] : []));
-  const rows = providers.map((provider) => ({ provider, cards: availableCards(provider.cardTypes, kept(provider)) }));
-  const options: DiscountOption[] = rows.flatMap(({ provider, cards }) => cards.map((card) => ({ key: `${provider.id}.${card}`, provider, card })));
-  return { rows, options };
+export function discountOptions(providers: DiscountProvider[], keep: string[] = []): DiscountProvider[] {
+  const ids = new Set(providers.map((provider) => provider.id));
+  return [...providers, ...keep.filter((id) => !ids.has(id)).map((id) => ({ id, name: id }))];
 }
 
 /** Las claves elegidas en el orden de las opciones (no en el de la URL ni en el de los clics). */
-export const inOptionOrder = (options: DiscountOption[], keys: string[]) => options.map((option) => option.key).filter((key) => keys.includes(key));
+export const inOptionOrder = (options: DiscountProvider[], keys: string[]) => options.map((option) => option.id).filter((key) => keys.includes(key));

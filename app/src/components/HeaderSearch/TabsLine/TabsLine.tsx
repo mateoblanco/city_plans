@@ -5,6 +5,8 @@ import styles from "./TabsLine.module.scss";
 type Props = {
   /** El breakpoint de la página (Header compactBelow): md en /search y las guías, ml en la ficha. */
   below: "md" | "ml";
+  /** La flecha va a la home en vez de volver a la página anterior (/search). */
+  backToHome?: boolean;
   /** Las pestañas de intención (IntentTabs con afterBack). */
   children: ReactNode;
 };
@@ -16,7 +18,7 @@ type Props = {
  */
 const TabsLine = (props: Props) => (
   <div className={styles.line} data-below={props.below}>
-    <HeaderBack below={props.below} />
+    <HeaderBack below={props.below} toHome={props.backToHome} />
     {props.children}
   </div>
 );

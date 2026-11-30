@@ -103,14 +103,14 @@ describe('activeFilters', () => {
           ],
         },
       } as Partial<SearchResponse>),
-      { filters: 'neighborhood:CORDON,discount:itau.credit,discount:bbva.debit' },
+      { filters: 'neighborhood:CORDON,discount:itau,discount:bbva' },
     )
     expect(filters).toEqual({
       location: ['neighborhood:CORDON'],
       price: ['low'],
       diet: ['vegan'],
       open: ['now'],
-      discount: ['itau.credit', 'bbva.debit'],
+      discount: ['itau', 'bbva'],
       sub: ['cocktails'],
       extra: ['tag:groups'],
     })

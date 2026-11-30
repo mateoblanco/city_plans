@@ -64,7 +64,7 @@ describe("clearTextHref: borrar el texto", () => {
   });
 
   it("mantiene todo f (descuentos, sección, tag) y loc", async () => {
-    const f = "discount:itau.credit,section:outdoor,tag:brunch,open:now";
+    const f = "discount:itau,section:outdoor,tag:brunch,open:now";
     const { params } = await cleared({ q: "pizza", f, loc: "all" });
     expect(list(params.f)).toEqual(list(f));
     expect(params.loc).toBe("all");
