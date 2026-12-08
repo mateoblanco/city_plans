@@ -1,8 +1,12 @@
 @use '../../../../../../styles/breakpoints' as *;
 
-$size: 88px;
+// Mobile: la foto más chica (la home va dentro del panel, sobre el mapa) y menos aire a los costados. La card tiene un
+// ancho fijo que entra "Hamburguesas", el nombre más largo; la foto va centrada.
+$size: 64px;
+$padding: 12px 8px;
+$width: 112px;
 $size-md: 112px;
-$padding: 16px;
+$padding-md: 16px;
 
 // Como PlaceCard: superficie blanca con borde, sombra y el mismo padding. Toda la card es el link; el foco usa el
 // anillo global (`:where(:focus-visible)`), con el radio de la card.
@@ -18,12 +22,16 @@ $padding: 16px;
   gap: 8px;
   padding: $padding;
   text-decoration: none;
-  transition: border-color 150ms ease-out, transform 160ms var(--ease-out);
-  // Todas del mismo ancho (foto + padding + borde): un nombre largo ("Hamburguesas" en mobile) no la ensancha.
-  width: $size + 2 * $padding + 2px;
 
   @include media(md) {
-    width: $size-md + 2 * $padding + 2px;
+    padding: $padding-md;
+  }
+  transition: border-color 150ms ease-out, transform 160ms var(--ease-out);
+  // Todas del mismo ancho (foto + padding + borde): un nombre largo ("Hamburguesas" en mobile) no la ensancha.
+  width: $width;
+
+  @include media(md) {
+    width: $size-md + 2 * $padding-md + 2px;
   }
 
   // Como la card activa de PlaceCard y el hover de FilterChip.
@@ -54,7 +62,11 @@ $padding: 16px;
   border-radius: 8px;
   display: block;
   overflow: hidden;
-  width: 100%;
+  width: $size;
+
+  @include media(md) {
+    width: 100%;
+  }
 }
 
 .image {
@@ -81,7 +93,11 @@ $padding: 16px;
 
 .text {
   white-space: nowrap;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   text-align: center;
+
+  @include media(md) {
+    font-size: 14px;
+  }
 }

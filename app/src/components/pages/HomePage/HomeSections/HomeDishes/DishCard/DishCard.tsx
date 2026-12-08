@@ -22,7 +22,7 @@ const DishCard = (props: Props) => (
         src={props.image}
         alt=""
         // 88px en mobile, 112px desde md (los mismos que el CSS).
-        sizes="(min-width: 768px) 112px, 88px"
+        sizes="(min-width: 768px) 112px, 64px"
         loading={props.load ? "eager" : "lazy"}
         fetchPriority={props.load === "high" ? "high" : undefined}
       />

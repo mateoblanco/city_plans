@@ -36,7 +36,7 @@ type Props = {
  * puntos en SearchMapContext; el panel de mobile de cada página (ExploreSheet) lee su altura de ExploreSheetContext,
  * que vive acá: no se pierde al cambiar un filtro ni al ir y volver de la home.
  *
- * El mapa se ve en /search y, en mobile, también en la home (de fondo, detrás del panel, desde la primera interacción y
+ * El mapa se ve en /search y, en mobile, también en la home (de fondo, detrás del panel, desde que carga la página y
  * con el panel abajo de la alta; antes, el fondo liso de MapColumn). En la home de desktop no hay mapa: una vez montado
  * queda oculto (Activity), así volver no lo crea de nuevo. Un bot nunca tiene mapa.
  */
@@ -45,21 +45,20 @@ const ExploreMapProvider = (props: Props) => {
   const segment = useSelectedLayoutSegment();
   const onSearch = segment === "search";
   const mobile = useMobile();
-  // La home espera a que la persona toque, scrollee o escriba: el navegador deja de buscar el LCP con la primera
-  // interacción, y si no la vista previa del mapa (una imagen más grande que las fotos de los platos, aunque esté detrás
-  // del panel) pasaba a ser el LCP. Quien se va sin tocar nada tampoco paga una carga de Google.
   // Un bot (Googlebot renderiza como mobile y corre JS) nunca ve el mapa ni baja nada de Google.
   const bot = useSyncExternalStore(noSubscribe, clientIsBot, serverIsBot);
-  const touched = useFirstInteraction(!onSearch && mobile && !bot);
+  // La home de mobile muestra el mapa de entrada (si no, el fondo liso no se entiende como mapa), pero recién con la
+  // página cargada (evento load): no compite con el HTML, las fotos y el JS de la página.
+  const loaded = useSyncExternalStore(subscribeReadyState, pageLoaded, serverPageLoaded);
   const [snapPoint, setSnapPoint] = useState<SheetSnapPoint>(SHEET_MID);
   // Costo: en la home, con el panel en la alta el mapa no se ve. Se crea recién con el panel abajo un momento
-  // (HOME_MAP_DELAY_MS: el primer toque suele ser el arrastre que lo sube). Ya creado, queda.
-  const homeReady = useSettled(mobile && touched && snapPoint !== SHEET_HIGH, HOME_MAP_DELAY_MS);
+  // (HOME_MAP_DELAY_MS: si la persona lo sube enseguida, no se paga). Ya creado, queda.
+  const homeReady = useSettled(mobile && loaded && snapPoint !== SHEET_HIGH, HOME_MAP_DELAY_MS);
   const mapVisible = !bot && (onSearch || homeReady);
   // Montado alguna vez: desde ahí queda en el árbol (oculto fuera de /search y de la home de mobile).
   const [mapUsed, setMapUsed] = useState(mapVisible);
   if (mapVisible && !mapUsed) setMapUsed(true);
-  const mapShown = !bot && (onSearch || (mobile && touched));
+  const mapShown = !bot && (onSearch || mobile);
 
   const [hover] = useState(createHoverStore);
   const [store] = useState(createSearchMapStore);
@@ -178,7 +177,7 @@ const ExploreMapProvider = (props: Props) => {
   );
 };
 
-/** Cuánto tiene que quedar el panel abajo (no en la alta) después del primer toque para crear el mapa de la home. */
+/** Cuánto tiene que quedar el panel abajo (no en la alta), con la página cargada, para crear el mapa de la home. */
 const HOME_MAP_DELAY_MS = 400;
 
 const SNAP_NAMES = new Map<SheetSnapPoint, "low" | "mid" | "high">([
@@ -205,23 +204,12 @@ const useSettled = (value: boolean, ms: number) => {
   return value && settled;
 };
 
-/** Lo que corta la búsqueda del LCP en el navegador: un toque, una tecla o un scroll (de la página o del panel). */
-const INTERACTION_EVENTS = ["pointerdown", "keydown", "wheel", "scroll"] as const;
-
-/**
- * true desde la primera interacción de la persona (INTERACTION_EVENTS, en captura: el scroll del panel no burbujea).
- * Mientras `enabled` es false no escucha nada. Una vez true queda así.
- */
-const useFirstInteraction = (enabled: boolean) => {
-  const [interacted, setInteracted] = useState(false);
-  useEffect(() => {
-    if (!enabled || interacted) return;
-    const done = () => setInteracted(true);
-    const options = { capture: true, passive: true, once: true } as const;
-    INTERACTION_EVENTS.forEach((type) => window.addEventListener(type, done, options));
-    return () => INTERACTION_EVENTS.forEach((type) => window.removeEventListener(type, done, options));
-  }, [enabled, interacted]);
-  return interacted;
+/** La página terminó de cargar (document.readyState "complete", el evento load). En el servidor, no. */
+const subscribeReadyState = (onChange: () => void) => {
+  document.addEventListener("readystatechange", onChange);
+  return () => document.removeEventListener("readystatechange", onChange);
 };
+const pageLoaded = () => document.readyState === "complete";
+const serverPageLoaded = () => false;
 
 export default ExploreMapProvider;
