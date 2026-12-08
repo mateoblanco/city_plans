@@ -49,7 +49,7 @@ describe('la home según la franja', () => {
     expect(rowIds(layoutHome(parts(now, { near }), now))).not.toContain('open_now')
   })
 
-  it('el orden completo: guardados, cerca tuyo, franja, para vos, descuentos, las de siempre', () => {
+  it('el orden completo: descuentos, guardados, cerca tuyo, franja, para vos, las de siempre', () => {
     const now = mvd('2026-10-12T17:00')
     const four = (prefix: string) => [0, 1, 2, 3].map((index) => open(`${prefix}${index}`))
     const nearPlaces = four('n')
@@ -62,7 +62,7 @@ describe('la home según la franja', () => {
       }),
       now,
     )
-    expect(rowIds(result)).toEqual(['saved', 'near', 'coffee', 'shared_snack', 'for_you', 'discount:itau', 'friends', 'couple', ...fixedTail])
+    expect(rowIds(result)).toEqual(['discount:itau', 'saved', 'near', 'coffee', 'shared_snack', 'for_you', 'friends', 'couple', ...fixedTail])
   })
 })
 

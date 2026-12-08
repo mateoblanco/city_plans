@@ -1,7 +1,79 @@
-import { useEffect, useRef } from 'react'
+import { Component, useEffect, useRef, useState, type ReactNode } from 'react'
 import { AdvancedMarker, AdvancedMarkerAnchorPoint, APIProvider, Map, useMap } from '@vis.gl/react-google-maps'
 
 const MONTEVIDEO = { lat: -34.9011, lng: -56.1645 }
+
+declare global {
+  interface Window {
+    gm_authFailure?: () => void
+  }
+}
+
+// Google llama a window.gm_authFailure cuando rechaza la clave (p. ej. RefererNotAllowedMapError). El mapa queda roto y
+// actualizar un AdvancedMarker tira dentro de Google; sin sacarlo, el error desmontaba toda la app (pantalla blanca).
+// Se recuerda a nivel de módulo: la clave no cambia hasta recargar.
+let mapsAuthFailed = false
+const authFailureListeners = new Set<() => void>()
+if (typeof window !== 'undefined') {
+  const previous = window.gm_authFailure
+  window.gm_authFailure = () => {
+    mapsAuthFailed = true
+    for (const listener of authFailureListeners) listener()
+    previous?.()
+  }
+}
+
+function useMapsAuthFailed() {
+  const [failed, setFailed] = useState(mapsAuthFailed)
+  useEffect(() => {
+    const listener = () => setFailed(true)
+    authFailureListeners.add(listener)
+    return () => {
+      authFailureListeners.delete(listener)
+    }
+  }, [])
+  return failed
+}
+
+function MapUnavailable({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex h-full min-h-40 items-center justify-center rounded-xl bg-muted/30 px-6 text-center text-sm text-muted-foreground">
+      <p>{children}</p>
+    </div>
+  )
+}
+
+/** Un error del mapa queda en su recuadro: la lista del barrido sigue usable. */
+class MapErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+
+  componentDidCatch(error: unknown) {
+    console.error('El mapa del barrido falló', error)
+  }
+
+  render() {
+    if (this.state.failed) {
+      // Al rechazar la clave, sacar los marcadores también tira dentro de Google: el mensaje dice la causa real.
+      return mapsAuthFailed
+        ? <AuthFailedMessage />
+        : <MapUnavailable>No se pudo mostrar el mapa. La lista sigue funcionando.</MapUnavailable>
+    }
+    return this.props.children
+  }
+}
+
+function AuthFailedMessage() {
+  return (
+    <MapUnavailable>
+      Google Maps rechazó VITE_GOOGLE_MAPS_BROWSER_KEY en {window.location.origin}. Agregá ese origen a los referentes
+      permitidos de la clave en Google Cloud.
+    </MapUnavailable>
+  )
+}
 
 export type SweepMapStatus = 'new' | 'saved' | 'review' | 'rejected'
 
@@ -59,18 +131,25 @@ type SweepMapProps = {
   onToggle: (placeId: string) => void
 }
 
-export function SweepMap({ points, fitKey, highlightedId, onHover, onToggle }: SweepMapProps) {
+/** El boundary queda afuera de todo: así también atrapa lo que tira Google al desmontar el mapa roto. */
+export function SweepMap(props: SweepMapProps) {
+  return (
+    <MapErrorBoundary>
+      <SweepMapContent {...props} />
+    </MapErrorBoundary>
+  )
+}
+
+function SweepMapContent({ points, fitKey, highlightedId, onHover, onToggle }: SweepMapProps) {
   // Clave de navegador propia, restringida a Maps JavaScript API: no es GOOGLE_PLACES_API_KEY, que sigue sólo en el servidor.
   const apiKey = import.meta.env.VITE_GOOGLE_MAPS_BROWSER_KEY as string | undefined
   // Los AdvancedMarker necesitan un Map ID; sin uno propio, el de demo de Google.
   const mapId = (import.meta.env.VITE_GOOGLE_MAP_ID as string | undefined) || 'DEMO_MAP_ID'
+  const authFailed = useMapsAuthFailed()
   if (!apiKey) {
-    return (
-      <div className="flex h-full min-h-40 items-center justify-center rounded-xl bg-muted/30 px-6 text-center text-sm text-muted-foreground">
-        Mapa no disponible: falta VITE_GOOGLE_MAPS_BROWSER_KEY.
-      </div>
-    )
+    return <MapUnavailable>Mapa no disponible: falta VITE_GOOGLE_MAPS_BROWSER_KEY.</MapUnavailable>
   }
+  if (authFailed) return <AuthFailedMessage />
 
   return (
     <div className="flex h-full flex-col gap-2">

@@ -8,8 +8,8 @@ import PlaceRow from "./PlaceRow/PlaceRow";
 import styles from "./HomeSections.module.scss";
 
 /**
- * Filas de lugares de la home, debajo de los platos (que van en el shell, en HomePage): "Guardados", "Abierto ahora
- * cerca tuyo", las de la franja del día, "Para vos", "Descuentos con <Banco>" y las de siempre (`homeRows` ya las
+ * Filas de lugares de la home, debajo de los platos (que van en el shell, en HomePage): "Descuentos con <Banco>",
+ * "Guardados", "Abierto ahora cerca tuyo", las de la franja del día, "Para vos" y las de siempre (`homeRows` ya las
  * devuelve en ese orden), con las cookies de guardados, de ubicación y de mis tarjetas. Si fallan las filas, quedan los
  * platos.
  */

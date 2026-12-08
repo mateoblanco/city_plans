@@ -46,9 +46,13 @@ export function assembleHome(rows: HomeRow[], limits: { min: number; max: number
 }
 
 /**
- * La home completa: "Guardados" (si hay) primero y sin tocar, después assembleHome con el resto. Los guardados no
- * entran en la regla de no repetir: sus lugares pueden salir también en "Para vos" y en las filas siguientes.
+ * La home completa: assembleHome con las filas y "Guardados" (si hay), sin tocar, después de las primeras `lead` filas
+ * de `rows` que salieron (los "Descuentos con <Banco>" van antes; sin `lead`, Guardados es la primera). Los guardados
+ * no entran en la regla de no repetir: sus lugares pueden salir también en "Para vos" y en las filas siguientes.
  */
-export function assembleHomeWithSaved(saved: HomeRow | null, rows: HomeRow[]): HomeRow[] {
-  return [...(saved ? [saved] : []), ...assembleHome(rows)]
+export function assembleHomeWithSaved(saved: HomeRow | null, rows: HomeRow[], lead = 0): HomeRow[] {
+  const leadIds = new Set(rows.slice(0, lead).map((row) => row.id))
+  const assembled = assembleHome(rows)
+  const at = assembled.filter((row) => leadIds.has(row.id)).length
+  return [...assembled.slice(0, at), ...(saved ? [saved] : []), ...assembled.slice(at)]
 }
