@@ -4,7 +4,6 @@ import HeaderSearch from "@/components/HeaderSearch/HeaderSearch";
 import SkipLinks from "@/components/SkipLinks/SkipLinks";
 import { SKIP_TARGETS } from "@/components/SkipLinks/utils/skip-targets";
 import HomeLocation from "./HomeLocation/HomeLocation";
-import HomeMapPublisher from "./HomeMapPublisher/HomeMapPublisher";
 import ExploreSheet from "../SearchPage/Results/Map/ExploreSheet/ExploreSheet";
 import HomeWelcome from "./HomeWelcome/HomeWelcome";
 import HomeDishes from "./HomeSections/HomeDishes/HomeDishes";
@@ -54,10 +53,9 @@ const HomePage = ({ searchParams }: Props) => {
           <Footer />
         </div>
       </ExploreSheet>
-      {/* Con el permiso ya dado, actualiza la ubicación sin preguntar; nunca la pide. */}
+      {/* La ubicación: el mapa del layout (sin lugares, centrado en la persona o en Montevideo), el pedido al entrar
+          (mobile) y el botón "Mi ubicación". */}
       <HomeLocation />
-      {/* El mapa del layout, sin lugares. */}
-      <HomeMapPublisher />
       {/* Bienvenida (primera visita): la decide el cliente después de cargar; nunca va en el HTML del servidor. */}
       <Suspense fallback={null}>
         <HomeWelcome />

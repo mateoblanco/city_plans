@@ -44,6 +44,24 @@ export function shouldShowWelcome(storage: PlaceListStorage | null): boolean {
   return true;
 }
 
+/** Quienes esperan que se cierre la bienvenida (la home pide la ubicación recién ahí: no encima del diálogo). */
+const closedListeners = new Set<() => void>();
+
+/** Avisa una vez cuando se cierre la bienvenida (terminada o salteada). Devuelve cómo dejar de esperar. */
+export function onWelcomeClosed(listener: () => void): () => void {
+  closedListeners.add(listener);
+  return () => {
+    closedListeners.delete(listener);
+  };
+}
+
+/** La bienvenida se cerró (WelcomeDialog): avisa a quienes esperaban. */
+export function notifyWelcomeClosed() {
+  const listeners = [...closedListeners];
+  closedListeners.clear();
+  listeners.forEach((listener) => listener());
+}
+
 /** Marca o desmarca un lugar del paso 2: al llegar al tope no se marcan más (se puede desmarcar). */
 export function toggleChoice(selected: string[], id: string, max = WELCOME_MAX_PLACES): string[] {
   if (selected.includes(id)) return selected.filter((item) => item !== id);

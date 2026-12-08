@@ -67,3 +67,16 @@ describe("hasta 3 lugares", () => {
     expect(toggleChoice(selected, "d")).toEqual(["a", "c", "d"]);
   });
 });
+
+describe("aviso de bienvenida cerrada", () => {
+  it("avisa una vez a quien espera y no a quien dejó de esperar", async () => {
+    const { notifyWelcomeClosed, onWelcomeClosed } = await import("../welcome");
+    const calls: string[] = [];
+    onWelcomeClosed(() => calls.push("a"));
+    const stop = onWelcomeClosed(() => calls.push("b"));
+    stop();
+    notifyWelcomeClosed();
+    notifyWelcomeClosed();
+    expect(calls).toEqual(["a"]);
+  });
+});

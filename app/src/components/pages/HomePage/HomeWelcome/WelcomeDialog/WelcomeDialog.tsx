@@ -10,7 +10,7 @@ import DiscountChoices from "@/components/DiscountChoices/DiscountChoices";
 import type { DiscountProvider } from "@/components/DiscountChoices/utils/options";
 import { readMyCards, setMyCards } from "@/components/pages/SearchPage/utils/my-cards";
 import { addSaved } from "@/components/pages/SearchPage/utils/saved";
-import { markWelcomeDone } from "../utils/welcome";
+import { markWelcomeDone, notifyWelcomeClosed } from "../utils/welcome";
 import { track } from "@/lib/product-analytics/track";
 import WelcomeIntro from "./WelcomeIntro/WelcomeIntro";
 import WelcomePlaces from "./WelcomePlaces/WelcomePlaces";
@@ -59,6 +59,7 @@ const WelcomeDialog = (props: Props) => {
     else track("welcome_skipped", { step });
     markWelcomeDone();
     setOpen(false);
+    notifyWelcomeClosed();
     if (refresh) router.refresh();
   };
 

@@ -86,7 +86,7 @@ export function requestLocation(): Promise<LocateResult> {
 }
 
 /** El permiso, sin preguntar: null si el navegador no lo dice (Safari viejo). */
-async function permissionState(): Promise<PermissionState | null> {
+export async function permissionState(): Promise<PermissionState | null> {
   try {
     if (!navigator.permissions) return null;
     return (await navigator.permissions.query({ name: "geolocation" })).state;
@@ -160,18 +160,4 @@ export function useRefreshLocation(origin: LatLng | null) {
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [lat, lng, router]);
-}
-
-/**
- * La home: nunca pide el permiso. Con coordenadas en la cookie, como useRefreshLocation; sin cookie y con el permiso ya
- * dado (de otra visita) o ya obtenida en esta carga, la toma sin diálogo y vuelve a pedir la home, así sale "Abierto ahora cerca tuyo". Con `denied`
- * o `skip` en la cookie no hace nada.
- */
-export function useHomeLocation() {
-  const router = useRouter();
-  useEffect(() => {
-    const current = readLocationCookie();
-    if (current && current.kind !== "coords") return;
-    return refreshGrantedLocation(current, () => router.refresh());
-  }, [router]);
 }

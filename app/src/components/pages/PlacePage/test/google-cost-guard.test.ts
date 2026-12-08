@@ -239,7 +239,8 @@ describe("el mapa de la ficha no se paga para bots ni fuera de pantalla", () => 
     const mapFile = "components/pages/PlacePage/PlaceMap/PlaceMap.tsx";
     const text = read(mapFile);
     expect(text).toMatch(/const ready = useDeferredMount\(ref, "ml", !props\.plain\)/);
-    expect(text).toMatch(/\{ready && <MapView /);
+    // Directo o dentro del marco que congela el tamaño (useFrozenSize).
+    expect(text).toMatch(/\{ready && (\(\s*<div ref=\{frame\}[^>]*>\s*)?<MapView /);
     expect(text).toMatch(/if \(props\.plain\) return/);
     expect(read("components/pages/PlacePage/PlaceMap/use-deferred-mount.ts")).toMatch(/IntersectionObserver/);
     const mapViewUsers = filesUnder(".").filter((f) => f.endsWith(".tsx") && openings(parse(f), "MapView").length > 0);

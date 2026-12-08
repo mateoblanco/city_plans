@@ -1,0 +1,45 @@
+// Abajo a la derecha del mapa de la home, arriba del panel (z-index 2, como la card flotante de /search). Sólo mobile:
+// en desktop la home no tiene mapa (y no se renderiza).
+//
+// Con el panel en la baja (SHEET_LOW, 104px), 24px arriba de él: la atribución de Google, al pie del mapa, queda a la
+// vista. En la media (la mitad de la pantalla) sube con transform (sin layout), con la curva del panel.
+.locate {
+  align-items: flex-end;
+  bottom: 128px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+  position: fixed;
+  right: 16px;
+  transition: transform 300ms var(--ease-drawer);
+  z-index: 2;
+
+  &[data-snap='mid'] {
+    transform: translateY(calc(128px - 50dvh - 16px));
+  }
+
+  > * {
+    pointer-events: auto;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.status {
+  max-width: 240px;
+  pointer-events: none;
+
+  &:not(:empty) {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border-popover);
+    border-radius: 8px;
+    box-shadow: var(--shadow-popover);
+    color: var(--color-text);
+    font-size: 13px;
+    line-height: 18px;
+    padding: 8px 12px;
+  }
+}
