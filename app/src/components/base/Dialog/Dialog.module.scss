@@ -1,12 +1,14 @@
 @use '../../../styles/breakpoints' as *;
 
-// Diálogo modal: en mobile, panel desde abajo (casi toda la pantalla); desde md, centrado con ancho máximo.
+// Diálogo modal: en mobile, panel desde abajo (casi toda la pantalla); desde md, centrado con ancho máximo. Encima del
+// header (3) y del panel de la home y /search (ResultsSheet, 2), como los popovers (10).
 
 .backdrop {
   background-color: var(--color-backdrop);
   inset: 0;
   position: fixed;
   transition: opacity 200ms ease;
+  z-index: 10;
 
   &[data-starting-style],
   &[data-ending-style] {
@@ -27,6 +29,7 @@
   position: fixed;
   right: 0;
   transition: transform 300ms var(--ease-drawer), opacity 200ms var(--ease-out);
+  z-index: 10;
 
   &[data-starting-style],
   &[data-ending-style] {

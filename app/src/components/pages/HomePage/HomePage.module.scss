@@ -11,6 +11,50 @@
   width: 1px;
 }
 
+// Mobile: el panel sobre el mapa. Antes de hidratar (todavía sin el Drawer) ya se ve como el panel a media altura, igual
+// que la lista de /search (ResultsView), así al pasar a ResultsSheet no salta: arriba, el lugar de la manija (20px).
+// Dentro del panel (ResultsSheet pone el scroll) o desde md, la página de siempre.
+.sheet {
+  background-color: var(--color-bg-page);
+  border-radius: 16px 16px 0 0;
+  bottom: 0;
+  box-shadow: var(--shadow-sheet);
+  height: 50dvh;
+  left: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding-top: 20px;
+  position: fixed;
+  right: 0;
+  width: 100%;
+  z-index: 2;
+
+  :global([data-drawer-content]) & {
+    background-color: transparent;
+    border-radius: 0;
+    box-shadow: none;
+    height: auto;
+    overflow: visible;
+    padding-top: 0;
+    position: static;
+    z-index: auto;
+  }
+
+  @include media(md) {
+    background-color: transparent;
+    border-radius: 0;
+    bottom: auto;
+    box-shadow: none;
+    height: auto;
+    left: auto;
+    overflow: visible;
+    padding-top: 0;
+    position: static;
+    right: auto;
+    z-index: auto;
+  }
+}
+
 // Platos (en el shell) y las filas de HomeSections (en streaming), con el mismo gap entre filas que HomeSections.
 .content {
   display: flex;
@@ -20,7 +64,8 @@
   max-width: 1200px;
   min-width: 0;
   // Sin padding abajo: Guías (la última sección, con fondo) llega pegada al footer.
-  padding: 24px 0 0;
+  // Mobile: debajo de la manija.
+  padding: 8px 0 0;
 
   @include media(md) {
     gap: 40px;

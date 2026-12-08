@@ -82,9 +82,12 @@
     width: 100%;
 }
 
-// La home: en el flujo, sin espaciador (Header, prop sticky).
+// La home desde md: en el flujo, sin espaciador (Header, prop sticky). En mobile, fijo como en /search: la home es el
+// mapa de fondo con el panel encima y no hay nada en el flujo que correr.
 .header[data-sticky] {
-    position: sticky;
+    @include media(md) {
+        position: sticky;
+    }
 }
 
 // Alto real del header (lo mide HeaderOffset), en el flujo de la página.

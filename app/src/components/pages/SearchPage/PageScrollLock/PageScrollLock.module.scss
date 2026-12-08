@@ -1,0 +1,21 @@
+@use '../../../../styles/breakpoints' as *;
+
+// Mobile: la página no scrollea (el mapa es el fondo); sólo scrollea el contenido del panel. La marca la pone
+// PageScrollLock mientras la home o /search está a la vista. Desde md, la página scrollea como siempre (global.scss).
+:global(html[data-explore-page]),
+:global(html[data-explore-page] body) {
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+
+  @include media(md) {
+    height: auto;
+    overflow: visible;
+  }
+}
+
+:global(html[data-explore-page]) {
+  @include media(md) {
+    overscroll-behavior: auto;
+  }
+}

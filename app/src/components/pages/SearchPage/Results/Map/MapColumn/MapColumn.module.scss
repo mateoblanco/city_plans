@@ -25,6 +25,13 @@
     padding-bottom: 24px;
     @include layout.map-column;
   }
+
+  // La home: el mapa es el fondo sólo en mobile; en desktop la home no tiene mapa.
+  &[data-mobile-only] {
+    @include media(md) {
+      display: none;
+    }
+  }
 }
 
 // El fondo propio hasta que dibuja Google (un color liso, no una imagen), con el mismo recorte que el mapa (SearchMap

@@ -20,8 +20,9 @@ type Props = {
    */
   compactBelow?: "md" | "ml";
   /**
-   * La home: sticky en vez de fixed, en el flujo y sin espaciador. El espaciador toma el alto que mide HeaderOffset al
-   * hidratar, y con la barra de filtros eso corría el contenido (CLS). Sin mapa fijo debajo no hace falta.
+   * La home: sticky en vez de fixed desde md, en el flujo y sin espaciador. El espaciador toma el alto que mide
+   * HeaderOffset al hidratar, y con la barra de filtros eso corría el contenido (CLS). En mobile es fijo, como en /search
+   * (el mapa de fondo con el panel encima), y tampoco necesita espaciador: no hay nada en el flujo debajo.
    */
   sticky?: boolean;
   /** La home: la segunda fila se pliega al scrollear (la anima HeaderSearch/FilterReveal). */

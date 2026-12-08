@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import HeaderSearch from "@/components/HeaderSearch/HeaderSearch";
 import SkipLinks from "@/components/SkipLinks/SkipLinks";
 import { SKIP_TARGETS } from "@/components/SkipLinks/utils/skip-targets";
-import PageScrollLock from "./PageScrollLock/PageScrollLock";
 import ExploreSheet from "./Results/Map/ExploreSheet/ExploreSheet";
 import ResultsSkeleton from "./Results/ResultsSkeleton/ResultsSkeleton";
 import SearchResults from "./Results/SearchResults/SearchResults";
@@ -34,7 +33,6 @@ type Props = {
 const SearchPage = (props: Props) => {
   return (
     <>
-      <PageScrollLock />
       {/* Sin lista (la búsqueda falló), "Ir a los resultados" va al <main>. "Ir al mapa", sólo en desktop: en mobile el
           mapa queda detrás del panel. */}
       <SkipLinks

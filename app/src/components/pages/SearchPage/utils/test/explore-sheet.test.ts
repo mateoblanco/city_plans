@@ -1,4 +1,4 @@
-import { createElement } from "react";
+import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import ExploreSheet from "../../Results/Map/ExploreSheet/ExploreSheet";
@@ -12,7 +12,7 @@ describe("panel de mobile de (explore)", () => {
   });
 
   it("en el HTML del servidor el contenido va tal cual, sin el Drawer (el CSS lo dibuja como panel hasta hidratar)", () => {
-    const html = renderToStaticMarkup(createElement(ExploreSheet, { title: "Inicio", children: createElement("ul", { id: "list" }) }));
+    const html = renderToStaticMarkup(createElement(ExploreSheet, { title: "Inicio" } as ComponentProps<typeof ExploreSheet>, createElement("ul", { id: "list" })));
     expect(html).toBe('<ul id="list"></ul>');
   });
 });

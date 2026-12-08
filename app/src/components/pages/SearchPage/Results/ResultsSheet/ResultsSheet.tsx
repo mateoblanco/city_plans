@@ -7,6 +7,7 @@ import styles from "./ResultsSheet.module.scss";
 import { resultsCountLabel, type NearbyCount } from "../../utils/results-count";
 import { isTap, nextSnapPoint, SHEET_HIGH, SHEET_LOW, SHEET_MID, SHEET_SNAP_POINTS, toSnapPoint, type SheetSnapPoint } from "../../utils/sheet";
 import { useScrollExpand } from "./use-scroll-expand";
+import { useSheetSettling } from "./use-sheet-settling";
 
 type Props = {
   /** Cuántos lugares trajo la búsqueda: el título del panel ("N lugares"). Mientras busca, null ("Buscando…"). */
@@ -17,10 +18,22 @@ type Props = {
   pendingLabel?: string;
   /** Otro título en lugar de "N lugares" (fuera de /search). */
   title?: string;
+  /** El título sólo para lectores de pantalla (la home: sólo la manija). */
+  hideTitle?: boolean;
+  /**
+   * El nombre de la región con scroll ("Resultados"). null: sin región, para un contenido que trae sus propios landmarks
+   * (la home: <main> y el footer no pueden ir dentro de otro landmark).
+   */
+  region?: string | null;
+  /** Sin el padding de los costados: el contenido va de borde a borde (las filas con scroll horizontal de la home). */
+  bleed?: boolean;
   snapPoint: SheetSnapPoint;
   onSnapPointChange: (snapPoint: SheetSnapPoint) => void;
   children: ReactNode;
 };
+
+/** La altura para `data-settling` (ResultsSheet.module.scss). */
+const SNAP_NAMES: Record<string, string> = { [SHEET_LOW]: "low", [String(SHEET_MID)]: "mid", [String(SHEET_HIGH)]: "high" };
 
 /** Después de un intento de cierre, Base UI vuelve a avisar la altura anterior (~30 ms): se ignora en este lapso. */
 const DISMISS_SETTLE_MS = 300;
@@ -39,9 +52,13 @@ const ResultsSheet = (props: Props) => {
   // Dónde se apoyó el dedo (o el mouse) en la manija: si al soltar se movió, fue un arrastre del Drawer, no un toque.
   const pointerDown = useRef<{ x: number; y: number } | null>(null);
   const expanded = props.snapPoint === SHEET_HIGH;
+  const region = props.region === undefined ? "Resultados" : props.region;
+  // Lo que sube y baja la manija: los resultados o, sin región (la home), el panel.
+  const noun = region === "Resultados" ? "resultados" : "el panel";
   const [popup, setPopup] = useState<HTMLDivElement | null>(null);
   const [content, setContent] = useState<HTMLDivElement | null>(null);
   useScrollExpand({ popup, content, snapPoint: props.snapPoint, onSnapPointChange: props.onSnapPointChange });
+  const settling = useSheetSettling(popup, props.snapPoint);
 
   return (
     <Drawer.Root
@@ -75,13 +92,14 @@ const ResultsSheet = (props: Props) => {
             initialFocus={false}
             finalFocus={false}
             data-low={props.snapPoint === SHEET_LOW || undefined}
+            data-settling={settling ? SNAP_NAMES[String(props.snapPoint)] : undefined}
           >
             {/* La manija: se arrastra (Drawer) o se toca, con el dedo o con Enter/Espacio, para alternar entre la media y la
                 alta (desde la baja, a la media). Lo que se ve es el ::after; el botón es más ancho y su ::before agranda
                 el área táctil a 44px de alto sin mover nada. */}
             <Button
               className={styles.handle}
-              aria-label={expanded ? "Contraer resultados" : "Expandir resultados"}
+              aria-label={expanded ? `Contraer ${noun}` : `Expandir ${noun}`}
               aria-expanded={expanded}
               onPointerDown={(event) => {
                 pointerDown.current = { x: event.clientX, y: event.clientY };
@@ -92,14 +110,15 @@ const ResultsSheet = (props: Props) => {
                 if (tap) props.onSnapPointChange(nextSnapPoint(props.snapPoint));
               }}
             />
-            <Drawer.Title className={styles.title}>{props.title ?? resultsCountLabel(props.count, props.nearby, props.pendingLabel)}</Drawer.Title>
+            <Drawer.Title className={props.hideTitle ? styles.hiddenTitle : styles.title}>{props.title ?? resultsCountLabel(props.count, props.nearby, props.pendingLabel)}</Drawer.Title>
             {/* Si el foco entra a la lista con el panel en la baja (Tab, "Ir a los resultados"), sube a la media: si no, se
                 enfocaría algo invisible. */}
             <Drawer.Content
               ref={setContent}
               className={styles.content}
-              role="region"
-              aria-label="Resultados"
+              role={region ? "region" : undefined}
+              aria-label={region ?? undefined}
+              data-bleed={props.bleed || undefined}
               onFocus={() => {
                 if (props.snapPoint === SHEET_LOW) props.onSnapPointChange(SHEET_MID);
               }}

@@ -34,7 +34,8 @@ const RowScroller = (props: Props) => {
 
   return (
     <div className={styles.wrapper} data-at-end={atEnd || undefined}>
-      <ul ref={ref} className={props.className}>
+      {/* En el panel de mobile (Drawer de la home), el gesto de costado es del carrusel y el vertical, del panel. */}
+      <ul ref={ref} className={props.className} data-base-ui-swipe-ignore="x">
         {props.children}
       </ul>
       <div className={styles.fade} aria-hidden />

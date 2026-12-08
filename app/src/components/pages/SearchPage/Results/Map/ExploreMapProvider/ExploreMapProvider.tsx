@@ -9,6 +9,7 @@ import { startMapsLoad } from "../SearchMap/maps-loader";
 import ResultsAnnouncer from "../../ResultsAnnouncer/ResultsAnnouncer";
 import ZoneButton from "../ZoneButton/ZoneButton";
 import SelectedPlace from "../../SelectedPlace/SelectedPlace";
+import PageScrollLock from "../../../PageScrollLock/PageScrollLock";
 import { SHEET_HIGH, SHEET_LOW, SHEET_MID, type SheetSnapPoint } from "../../../utils/sheet";
 import { cardId, createHoverStore, HoverContext } from "../../../utils/hover";
 import { createSearchMapStore, INITIAL_SEARCH_MAP_STATE } from "../../../utils/search-map-store";
@@ -34,13 +35,20 @@ type Props = {
  * puntos en SearchMapContext; el panel de mobile de cada página (ExploreSheet) lee su altura de ExploreSheetContext,
  * que vive acá: no se pierde al cambiar un filtro ni al ir y volver de la home.
  *
- * Por ahora el mapa se ve sólo en /search. Fuera de /search, una vez montado queda oculto (Activity): volver no lo crea
- * de nuevo.
+ * El mapa se ve en /search y, en mobile, también en la home (de fondo, detrás del panel, desde la primera interacción;
+ * antes, el fondo liso de MapColumn). En la home de desktop no hay mapa: una vez montado queda oculto (Activity), así
+ * volver no lo crea de nuevo.
  */
 const ExploreMapProvider = (props: Props) => {
   // null en la home, "search" en /search. Con pathnames estáticos se resuelve al prerenderizar (no abre un hueco).
   const segment = useSelectedLayoutSegment();
-  const mapVisible = segment === "search";
+  const onSearch = segment === "search";
+  const mobile = useMobile();
+  // La home espera a que la persona toque, scrollee o escriba: el navegador deja de buscar el LCP con la primera
+  // interacción, y si no la vista previa del mapa (una imagen más grande que las fotos de los platos, aunque esté detrás
+  // del panel) pasaba a ser el LCP. Quien se va sin tocar nada tampoco paga una carga de Google.
+  const touched = useFirstInteraction(!onSearch && mobile);
+  const mapVisible = onSearch || (mobile && touched);
   // Montado alguna vez: desde ahí queda en el árbol, oculto cuando no se ve.
   const [mapUsed, setMapUsed] = useState(mapVisible);
   if (mapVisible && !mapUsed) setMapUsed(true);
@@ -48,13 +56,12 @@ const ExploreMapProvider = (props: Props) => {
   const [hover] = useState(createHoverStore);
   const [store] = useState(createSearchMapStore);
   const state = useSyncExternalStore(store.subscribe, store.getState, () => INITIAL_SEARCH_MAP_STATE);
-  const mobile = useMobile();
   const [snapPoint, setSnapPoint] = useState<SheetSnapPoint>(SHEET_MID);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  // Maps JS lo antes posible, sin esperar el chunk de SearchMap (no bloquea: es un script async). Sólo con el mapa a
-  // la vista: la home no lo baja.
-  if (mapVisible) {
+  // /search: Maps JS lo antes posible, sin esperar el chunk de SearchMap (no bloquea: es un script async). La home,
+  // recién cuando muestra el mapa (mobile, con la primera interacción); en desktop no lo baja.
+  if (onSearch) {
     preconnect("https://maps.googleapis.com");
     preconnect("https://maps.gstatic.com", { crossOrigin: "anonymous" });
   }
@@ -62,8 +69,8 @@ const ExploreMapProvider = (props: Props) => {
     if (mapVisible) startMapsLoad();
   }, [mapVisible]);
 
-  // Mobile: si el lugar ya no está entre los visibles (otra búsqueda u otra página), no hay card.
-  const selected = mapVisible && mobile && selectedId ? state.results.find((place) => place.id === selectedId) : undefined;
+  // Mobile: si el lugar ya no está entre los visibles (otra búsqueda u otra página), no hay card. Sólo en /search.
+  const selected = onSearch && mobile && selectedId ? state.results.find((place) => place.id === selectedId) : undefined;
   const selectedVisible = selected?.id ?? null;
   useEffect(() => {
     hover.setSelected(selectedVisible);
@@ -106,8 +113,8 @@ const ExploreMapProvider = (props: Props) => {
 
   // Con el panel en la alta, el header esconde la barra de filtros (Header.module.scss, html[data-sheet-high]): la
   // lista gana ese alto (el popup mide siempre hasta el header sin esa barra: --header-offset-collapsed, HeaderOffset).
-  // El panel (ExploreSheet) se monta con la primera búsqueda que llega: antes no hay nada que esconder.
-  const sheetHigh = mapVisible && mobile && state.fitKey > 0 && snapPoint === SHEET_HIGH;
+  // El panel (ExploreSheet) se monta con lo primero que publica la página: antes no hay nada que esconder.
+  const sheetHigh = mobile && state.fitKey > 0 && snapPoint === SHEET_HIGH;
   useEffect(() => {
     if (!sheetHigh) return;
     const root = document.documentElement;
@@ -125,13 +132,16 @@ const ExploreMapProvider = (props: Props) => {
     <SearchMapContext value={store}>
       <HoverContext value={hover}>
         <ExploreSheetContext value={sheetState}>
-          {mapVisible && (
+          <PageScrollLock />
+          {onSearch && (
             <ResultsAnnouncer pending={state.pending || state.locating} count={state.count} nearby={state.nearby} fitKey={state.fitKey} pendingLabel={pendingLabel} />
           )}
           {props.children}
-          {mapUsed && (
-            <Activity mode={mapVisible ? "visible" : "hidden"}>
-              <MapColumn>
+          {/* La columna (su fondo liso) va siempre, también en el HTML del servidor: en la home de mobile es el fondo
+              del panel antes de hidratar. En la home, desde md no se ve. */}
+          <MapColumn mobileOnly={!onSearch}>
+            {mapUsed && (
+              <Activity mode={mapVisible ? "visible" : "hidden"}>
                 <SearchMap
                   onHover={hover.setHovered}
                   onSelect={select}
@@ -141,14 +151,33 @@ const ExploreMapProvider = (props: Props) => {
                 {/* Arriba y centrado sobre el mapa, también en mobile: fuera del panel (dentro, el Drawer tomaba el toque
                     como arrastre). Con el panel en la alta el mapa no se ve: no va. */}
                 {!(mobile && snapPoint === SHEET_HIGH) && <ZoneButton />}
-              </MapColumn>
-            </Activity>
-          )}
+              </Activity>
+            )}
+          </MapColumn>
           {selected && <SelectedPlace place={selected} />}
         </ExploreSheetContext>
       </HoverContext>
     </SearchMapContext>
   );
+};
+
+/** Lo que corta la búsqueda del LCP en el navegador: un toque, una tecla o un scroll (de la página o del panel). */
+const INTERACTION_EVENTS = ["pointerdown", "keydown", "wheel", "scroll"] as const;
+
+/**
+ * true desde la primera interacción de la persona (INTERACTION_EVENTS, en captura: el scroll del panel no burbujea).
+ * Mientras `enabled` es false no escucha nada. Una vez true queda así.
+ */
+const useFirstInteraction = (enabled: boolean) => {
+  const [interacted, setInteracted] = useState(false);
+  useEffect(() => {
+    if (!enabled || interacted) return;
+    const done = () => setInteracted(true);
+    const options = { capture: true, passive: true, once: true } as const;
+    INTERACTION_EVENTS.forEach((type) => window.addEventListener(type, done, options));
+    return () => INTERACTION_EVENTS.forEach((type) => window.removeEventListener(type, done, options));
+  }, [enabled, interacted]);
+  return interacted;
 };
 
 export default ExploreMapProvider;

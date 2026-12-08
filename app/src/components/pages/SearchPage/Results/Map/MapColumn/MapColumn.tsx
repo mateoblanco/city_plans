@@ -5,6 +5,8 @@ import styles from "./MapColumn.module.scss";
 type Props = {
   /** El mapa (SearchMap, que se carga sólo en el cliente). */
   children: ReactNode;
+  /** Sólo en mobile (la home): desde md no se ve. */
+  mobileOnly?: boolean;
 };
 
 /**
@@ -14,7 +16,13 @@ type Props = {
  */
 const MapColumn = (props: Props) => {
   return (
-    <aside id={SKIP_TARGETS.map} className={styles.map} aria-label="Mapa de resultados" data-skip-target>
+    <aside
+      id={SKIP_TARGETS.map}
+      className={styles.map}
+      aria-label="Mapa de resultados"
+      data-skip-target
+      data-mobile-only={props.mobileOnly || undefined}
+    >
       <div className={styles.frame}>{props.children}</div>
     </aside>
   );

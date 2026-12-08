@@ -46,6 +46,25 @@
   &[data-starting-style] {
     transform: translateY(100%);
   }
+
+  // Recién montado, hasta que Base UI se mide (use-sheet-settling.ts): la misma cuenta que hace Base UI, con CSS y sin
+  // transición. El corrimiento es el alto del popup (100dvh - el header) menos lo que se ve en esa altura (utils/sheet:
+  // la media es la mitad de la pantalla, la baja 104px). Usa la misma variable del header que el alto: si la medida del
+  // header llega después, el alto y el corrimiento cambian juntos y el borde de arriba no se mueve.
+  &[data-settling] {
+    --sheet-settling-offset: 0px;
+    padding-bottom: var(--sheet-settling-offset);
+    transform: translateY(var(--sheet-settling-offset));
+    transition: none;
+  }
+
+  &[data-settling="mid"] {
+    --sheet-settling-offset: calc(50dvh - var(--header-offset-collapsed, var(--header-offset)));
+  }
+
+  &[data-settling="low"] {
+    --sheet-settling-offset: calc(100dvh - var(--header-offset-collapsed, var(--header-offset)) - 104px);
+  }
 }
 
 // La manija es un botón (ResultsSheet): ocupa lo mismo que la barrita de antes (10px arriba, 4 de alto, 6 abajo) y la
@@ -101,6 +120,17 @@
   white-space: nowrap;
 }
 
+// La home: el título sólo para lectores de pantalla; arriba queda la manija sola.
+.hiddenTitle {
+  clip: rect(0 0 0 0);
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
 // El área con scroll, en la media y en la alta (el padding de abajo del popup la achica a lo que se ve). Abajo, la
 // zona segura de iOS (la barra de inicio).
 .content {
@@ -111,6 +141,11 @@
   padding: 0 16px calc(24px + env(safe-area-inset-bottom));
 
   transition: opacity 200ms ease-out;
+
+  // De borde a borde (la home: sus filas scrollean de costado hasta el borde de la pantalla).
+  &[data-bleed] {
+    padding: 0 0 env(safe-area-inset-bottom);
+  }
 
   // En la baja sólo se ven la manija y "N lugares": la lista aparece al arrastrar el panel o al subirlo.
   .popup[data-low]:not([data-swiping], [data-dragging]) & {

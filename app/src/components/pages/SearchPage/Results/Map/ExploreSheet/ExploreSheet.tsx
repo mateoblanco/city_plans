@@ -13,6 +13,10 @@ type Props = {
   children: ReactNode;
   /** El título del panel en lugar de "N lugares". */
   title?: string;
+  /** Ver ResultsSheet. */
+  hideTitle?: boolean;
+  region?: string | null;
+  bleed?: boolean;
 };
 
 /**
@@ -38,6 +42,9 @@ const ExploreSheet = (props: Props) => {
       nearby={state.nearby}
       pendingLabel={state.locating ? LOCATING_LABEL : undefined}
       title={props.title}
+      hideTitle={props.hideTitle}
+      region={props.region}
+      bleed={props.bleed}
       snapPoint={sheet.snapPoint}
       onSnapPointChange={sheet.onSnapPointChange}
     >

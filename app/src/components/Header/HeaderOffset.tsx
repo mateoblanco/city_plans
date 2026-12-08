@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 
 /**
  * Publica el alto real del header en --header-offset: lo fijo debajo (el mapa de /search) arranca ahí.
@@ -14,11 +14,15 @@ import { useEffect, useRef } from "react";
  * Con el buscador abierto (Header expandable, SearchExpand pone data-search-open y, mientras se pliega o despliega,
  * data-search-moving) no escribe nada: el header crece encima de la página y lo de abajo no se mueve. Al cerrarse del
  * todo vuelve a medir.
+ *
+ * Mide en un layout effect: queda escrito en el mismo commit de la hidratación, antes de pintar. En la home mobile el
+ * panel (Drawer) se monta apenas hidrata y mide su alto con --header-offset-collapsed; con la medida en un efecto común,
+ * llegaba después, el panel cambiaba de alto y su borde de arriba se corría (CLS).
  */
 const HeaderOffset = () => {
   const ref = useRef<HTMLSpanElement>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const header = ref.current?.closest("header");
     if (!header) return;
     const top = header.querySelector<HTMLElement>("[data-header-top]");
