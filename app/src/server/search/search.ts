@@ -561,7 +561,8 @@ export async function runSearch(rawQuery: string, deps: SearchDeps, options: Sea
   const fromUser = origin !== null || zoneFrom?.user === true
 
   // De dónde sale cada chip: del texto, de la barra o de los dos (así se sabe cómo apagarlo).
-  const textKeys = new Set(buildChips(fromText, today).map((chip) => `${chip.kind}:${chip.id}`))
+  // "Cerca mío" es del texto sólo si el texto lo pidió (needsLocation); por defecto (la cookie) no es de ningún lado.
+  const textKeys = new Set(buildChips(fromText, today, fromText.needsLocation).map((chip) => `${chip.kind}:${chip.id}`))
   const filterKeys = filterChipKeys(filters)
   const chipsOf = (chips: Chip[]) =>
     chips.map((chip) => ({ ...chip, fromText: textKeys.has(`${chip.kind}:${chip.id}`), fromFilter: filterKeys.has(`${chip.kind}:${chip.id}`) }))

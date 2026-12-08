@@ -90,7 +90,7 @@ const LocationSelect = (props: Props) => {
     // la pide LocationGate en /search.
     if (props.deferLocation) return go(setLocationHref(props.state, "near", props.chips));
     setLocating(true);
-    void requestLocation().then((result) => {
+    void requestLocation("location_filter").then((result) => {
       setLocating(false);
       if (result === "found") go(setLocationHref(props.state, "near", props.chips));
       else {

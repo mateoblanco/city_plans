@@ -14,6 +14,8 @@ const SAMPLES: { [E in ProductEvent]: ProductEvents[E] } = {
   map_zone_search: {},
   results_load_more: { visible_count: 12, total_count: 40, page: 2 },
   map_marker_clicked: { place_id: 'p1', slug: 'uno', position: 4 },
+  sheet_snap_changed: { snap: 'high', page: 'home' },
+  my_location_clicked: {},
   chip_removed: { filter: 'open', chip: 'now', from_text: true },
   place_viewed: { place_id: 'p1', slug: 'uno', origin: 'search', row: null },
   place_saved: { place_id: 'p1', slug: 'uno', origin: 'home' },
@@ -27,7 +29,7 @@ const SAMPLES: { [E in ProductEvent]: ProductEvents[E] } = {
   dish_clicked: { dish: 'Pizza' },
   guide_viewed: { guide: 'primera-cita' },
   guide_place_clicked: { place_id: 'p1', slug: 'uno', guide: 'primera-cita', position: 1 },
-  location_permission: { result: 'granted' },
+  location_permission: { result: 'granted', surface: 'home_map' },
   welcome_completed: { cards: ['itau'] },
   welcome_skipped: { step: 'cards' },
 }

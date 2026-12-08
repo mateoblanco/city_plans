@@ -49,6 +49,8 @@ Mixpanel agrega solo `$os`, `$browser`, `$browser_version`, `$screen_width`, `$s
 | `map_zone_search` | "Buscar en esta zona". | Ninguna (la zona no se manda). |
 | `results_load_more` | El scroll infinito suma la página siguiente de la lista (al acercarse al final). | `visible_count`: las cards que ya se veían.<br>`total_count`: los resultados de la búsqueda.<br>`page`: la página que se suma (2, 3…). |
 | `map_marker_clicked` | Tocar un marcador del mapa de `/search`. En desktop resalta la card; en mobile abre la card flotante, y tocarla después es `search_result_clicked` con `surface: map`. | `place_id`, `slug`.<br>`position`: el puesto en el ranking. |
+| `sheet_snap_changed` | La persona cambia la altura del panel de mobile (arrastre, manija, scroll de la lista o teclado). Que el panel baje solo al tocar un marcador no cuenta. Sirve para ver si se usa el mapa o sólo el panel. | `snap`: `low`, `mid` o `high`.<br>`page`: `home` o `search`. |
+| `my_location_clicked` | "Mi ubicación" sobre el mapa de la home (mobile). Lo que contestó el navegador va en `location_permission` (`surface: home_map`). | Ninguna. |
 | `chip_removed` | Quitar un chip activo de la barra: "Abierto ahora", un sub-filtro o un extra (`tag:`, `section:`, "Cerca de"). Desmarcar algo en un select (precio, dieta, descuentos, "Dónde") sigue siendo `filter_changed`. | `filter`: `open`, `sub` o `extra`.<br>`chip`: su id (`now`, `cocktails`, `tag:groups`).<br>`from_text`: si lo había puesto el texto de la búsqueda. |
 
 `filters` es un objeto con los tipos que tienen algo activo:
@@ -94,6 +96,6 @@ Valores de `origin` (ninguno coincide con un valor de `tab`, y `events.test.ts` 
 
 | Evento | Cuándo | Propiedades |
 | --- | --- | --- |
-| `location_permission` | El resultado de pedir la ubicación con el diálogo del navegador (`requestLocation`). Si falla o se vence el tiempo, no se manda. | `result`: `granted` o `denied`. |
+| `location_permission` | El resultado de pedir la ubicación con el diálogo del navegador (`requestLocation`). Si falla o se vence el tiempo, no se manda. | `result`: `granted` o `denied`.<br>`surface`: dónde se pidió: `home_map` (al entrar a la home de mobile o con "Mi ubicación"), `search` (una búsqueda que la necesita, `LocationGate`) o `location_filter` ("Cerca mío" en "Dónde"). |
 | `welcome_completed` | La bienvenida termina con "Listo", o se cierra después de confirmar tarjetas con "Siguiente". | `cards`: los bancos confirmados (`itau`, `brou`; hasta el 30/11/2026, banco y tipo: `itau.credit`). Vacío si se salteó el paso 1. Nunca los lugares. |
 | `welcome_skipped` | La bienvenida se cierra con "Saltear" en el último paso, Escape o el fondo, sin tarjetas confirmadas. | `step`: el paso donde se cerró (`intro`, `cards` o `places`). |

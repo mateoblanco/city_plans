@@ -88,13 +88,13 @@ describe("refreshGrantedLocation (la home nunca pide el permiso)", () => {
 describe("la ubicación de ahora (Safari dice prompt aunque haya aceptado)", () => {
   it("pide una posición de hace menos de un minuto como mucho", async () => {
     const { getCurrentPosition } = browser("prompt");
-    await requestLocation();
+    await requestLocation("search");
     expect((getCurrentPosition.mock.calls[0] as unknown[])[2]).toMatchObject({ maximumAge: 60000 });
   });
 
   it("con prompt, después de obtenerla en esta carga, la toma sin diálogo y vuelve a buscar si se movió", async () => {
     browser("prompt");
-    await requestLocation();
+    await requestLocation("search");
     const moved = browser("prompt", { latitude: -34.92, longitude: -56.165 });
     const refresh = vi.fn();
     refreshGrantedLocation({ lat: -34.901, lng: -56.165 }, refresh);

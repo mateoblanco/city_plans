@@ -101,6 +101,8 @@ const ResultsView = (props: Props) => {
         <>
           {/* El primer grupo es "Para vos" si está; si no, la grilla. */}
           {page.forYou && <ResultSections sections={[page.forYou]} scores={props.scores} state={props.state} eagerCount={EAGER_SEARCH_CARDS} />}
+          {/* Las cards tienen h3: sin un h2 arriba saltaban del h1 (oculto) al h3 (orden de títulos, WCAG 1.3.1). */}
+          <h2 className={styles.visuallyHidden}>{page.forYou ? "Más lugares" : "Resultados"}</h2>
           <PlacesGrid places={page.list ?? []} scores={props.scores} eagerCount={page.forYou ? undefined : EAGER_SEARCH_CARDS} />
         </>
       )}

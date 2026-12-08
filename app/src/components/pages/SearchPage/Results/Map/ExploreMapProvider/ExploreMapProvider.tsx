@@ -19,6 +19,7 @@ import { ExploreSheetContext } from "../../../utils/explore-sheet";
 import { useMobile } from "../../../utils/use-mobile";
 import { resultRef } from "../../../utils/result-positions";
 import { track } from "@/lib/product-analytics/track";
+import { isBot } from "@/lib/bots";
 
 // El mapa (y la librería de Google) se cargan sólo en el cliente: no bloquean el HTML de los resultados. Mientras
 // tanto se ve el fondo de MapColumn.
@@ -35,9 +36,9 @@ type Props = {
  * puntos en SearchMapContext; el panel de mobile de cada página (ExploreSheet) lee su altura de ExploreSheetContext,
  * que vive acá: no se pierde al cambiar un filtro ni al ir y volver de la home.
  *
- * El mapa se ve en /search y, en mobile, también en la home (de fondo, detrás del panel, desde la primera interacción;
- * antes, el fondo liso de MapColumn). En la home de desktop no hay mapa: una vez montado queda oculto (Activity), así
- * volver no lo crea de nuevo.
+ * El mapa se ve en /search y, en mobile, también en la home (de fondo, detrás del panel, desde la primera interacción y
+ * con el panel abajo de la alta; antes, el fondo liso de MapColumn). En la home de desktop no hay mapa: una vez montado
+ * queda oculto (Activity), así volver no lo crea de nuevo. Un bot nunca tiene mapa.
  */
 const ExploreMapProvider = (props: Props) => {
   // null en la home, "search" en /search. Con pathnames estáticos se resuelve al prerenderizar (no abre un hueco).
@@ -47,26 +48,33 @@ const ExploreMapProvider = (props: Props) => {
   // La home espera a que la persona toque, scrollee o escriba: el navegador deja de buscar el LCP con la primera
   // interacción, y si no la vista previa del mapa (una imagen más grande que las fotos de los platos, aunque esté detrás
   // del panel) pasaba a ser el LCP. Quien se va sin tocar nada tampoco paga una carga de Google.
-  const touched = useFirstInteraction(!onSearch && mobile);
-  const mapVisible = onSearch || (mobile && touched);
-  // Montado alguna vez: desde ahí queda en el árbol, oculto cuando no se ve.
+  // Un bot (Googlebot renderiza como mobile y corre JS) nunca ve el mapa ni baja nada de Google.
+  const bot = useSyncExternalStore(noSubscribe, clientIsBot, serverIsBot);
+  const touched = useFirstInteraction(!onSearch && mobile && !bot);
+  const [snapPoint, setSnapPoint] = useState<SheetSnapPoint>(SHEET_MID);
+  // Costo: en la home, con el panel en la alta el mapa no se ve. Se crea recién con el panel abajo un momento
+  // (HOME_MAP_DELAY_MS: el primer toque suele ser el arrastre que lo sube). Ya creado, queda.
+  const homeReady = useSettled(mobile && touched && snapPoint !== SHEET_HIGH, HOME_MAP_DELAY_MS);
+  const mapVisible = !bot && (onSearch || homeReady);
+  // Montado alguna vez: desde ahí queda en el árbol (oculto fuera de /search y de la home de mobile).
   const [mapUsed, setMapUsed] = useState(mapVisible);
   if (mapVisible && !mapUsed) setMapUsed(true);
+  const mapShown = !bot && (onSearch || (mobile && touched));
 
   const [hover] = useState(createHoverStore);
   const [store] = useState(createSearchMapStore);
   const state = useSyncExternalStore(store.subscribe, store.getState, () => INITIAL_SEARCH_MAP_STATE);
-  const [snapPoint, setSnapPoint] = useState<SheetSnapPoint>(SHEET_MID);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   // /search: Maps JS lo antes posible, sin esperar el chunk de SearchMap (no bloquea: es un script async). La home,
   // recién cuando muestra el mapa (mobile, con la primera interacción); en desktop no lo baja.
-  if (onSearch) {
+  if (onSearch && !bot) {
     preconnect("https://maps.googleapis.com");
     preconnect("https://maps.gstatic.com", { crossOrigin: "anonymous" });
   }
   useEffect(() => {
-    if (mapVisible) startMapsLoad();
+    // Al hidratar, `bot` todavía es el valor del servidor: se vuelve a mirar acá.
+    if (mapVisible && !clientIsBot()) startMapsLoad();
   }, [mapVisible]);
 
   // Mobile: si el lugar ya no está entre los visibles (otra búsqueda u otra página), no hay card. Sólo en /search.
@@ -101,9 +109,18 @@ const ExploreMapProvider = (props: Props) => {
     [hover],
   );
   const closeSelected = useCallback(() => setSelectedId(null), []);
+  // La altura y la página actuales, para la analítica del cambio de altura (el callback es estable).
+  const snapRef = useRef({ snapPoint, onSearch });
+  useEffect(() => {
+    snapRef.current = { snapPoint, onSearch };
+  }, [snapPoint, onSearch]);
   const changeSnapPoint = useCallback((next: SheetSnapPoint) => {
     // Subir el panel cierra la card flotante.
     if (next !== SHEET_LOW) setSelectedId(null);
+    // Analítica: sólo lo que hizo la persona (tocar un marcador baja el panel sin pasar por acá).
+    if (next !== snapRef.current.snapPoint) {
+      track("sheet_snap_changed", { snap: SNAP_NAMES.get(next) ?? "low", page: snapRef.current.onSearch ? "search" : "home" });
+    }
     setSnapPoint(next);
   }, []);
   const sheetState = useMemo(() => ({ snapPoint, onSnapPointChange: changeSnapPoint }), [snapPoint, changeSnapPoint]);
@@ -140,8 +157,8 @@ const ExploreMapProvider = (props: Props) => {
           {/* La columna (su fondo liso) va siempre, también en el HTML del servidor: en la home de mobile es el fondo
               del panel antes de hidratar. En la home, desde md no se ve. */}
           <MapColumn mobileOnly={!onSearch}>
-            {mapUsed && (
-              <Activity mode={mapVisible ? "visible" : "hidden"}>
+            {mapUsed && !bot && (
+              <Activity mode={mapShown ? "visible" : "hidden"}>
                 <SearchMap
                   onHover={hover.setHovered}
                   onSelect={select}
@@ -159,6 +176,33 @@ const ExploreMapProvider = (props: Props) => {
       </HoverContext>
     </SearchMapContext>
   );
+};
+
+/** Cuánto tiene que quedar el panel abajo (no en la alta) después del primer toque para crear el mapa de la home. */
+const HOME_MAP_DELAY_MS = 400;
+
+const SNAP_NAMES = new Map<SheetSnapPoint, "low" | "mid" | "high">([
+  [SHEET_LOW, "low"],
+  [SHEET_MID, "mid"],
+  [SHEET_HIGH, "high"],
+]);
+
+const noSubscribe = () => () => {};
+const clientIsBot = () => isBot(navigator.userAgent);
+const serverIsBot = () => false;
+
+/** true cuando `value` lleva `ms` en true; vuelve a false apenas deja de serlo. Con 0, al mismo tiempo. */
+const useSettled = (value: boolean, ms: number) => {
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    if (!value) return;
+    const timer = setTimeout(() => setSettled(true), ms);
+    return () => {
+      clearTimeout(timer);
+      setSettled(false);
+    };
+  }, [value, ms]);
+  return value && settled;
 };
 
 /** Lo que corta la búsqueda del LCP en el navegador: un toque, una tecla o un scroll (de la página o del panel). */

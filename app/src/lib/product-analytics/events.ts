@@ -63,6 +63,9 @@ type SearchProps = {
 
 type PlaceRef = { place_id: string; slug: string };
 
+/** Dónde se pidió la ubicación con el diálogo del navegador (location_permission). */
+export type LocationSurface = "home_map" | "search" | "location_filter";
+
 export type ProductEvents = {
   /**
    * El page view nativo de Mixpanel: sale como `$mp_web_page_view` (track_pageview), con current_url_path,
@@ -80,6 +83,10 @@ export type ProductEvents = {
   results_load_more: { visible_count: number; total_count: number; page: number };
   /** Un marcador del mapa de /search (antes de abrir la ficha). position: el puesto en el ranking. */
   map_marker_clicked: PlaceRef & { position: number };
+  /** La persona cambió la altura del panel de mobile (arrastre, manija, scroll o teclado). page: home o search. */
+  sheet_snap_changed: { snap: "low" | "mid" | "high"; page: "home" | "search" };
+  /** "Mi ubicación" sobre el mapa de la home (mobile). El resultado va en location_permission. */
+  my_location_clicked: Record<string, never>;
   /** Quitar un chip activo de la barra (el horario, un sub-filtro o un extra). from_text: lo había puesto el texto. */
   chip_removed: { filter: FilterKey; chip: string; from_text: boolean };
 
@@ -97,7 +104,8 @@ export type ProductEvents = {
   guide_viewed: { guide: string };
   guide_place_clicked: PlaceRef & { guide: string; position: number };
 
-  location_permission: { result: "granted" | "denied" };
+  /** surface: dónde se pidió (home_map: al entrar a la home de mobile o con "Mi ubicación"; search: LocationGate; location_filter: "Cerca mío" de "Dónde"). */
+  location_permission: { result: "granted" | "denied"; surface: LocationSurface };
   welcome_completed: { cards: string[] };
   welcome_skipped: { step: "intro" | "cards" | "places" };
 };
@@ -114,6 +122,8 @@ export const PRODUCT_EVENTS = [
   "map_zone_search",
   "results_load_more",
   "map_marker_clicked",
+  "sheet_snap_changed",
+  "my_location_clicked",
   "chip_removed",
   "place_viewed",
   "place_saved",

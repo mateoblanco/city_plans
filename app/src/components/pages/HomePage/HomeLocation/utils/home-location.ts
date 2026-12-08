@@ -1,4 +1,14 @@
+import type { SearchResult } from "@/server/search";
 import { MONTEVIDEO_BOUNDS, type LatLng, type UserLocation } from "@/lib/location";
+import type { SearchMapPublish } from "@/components/pages/SearchPage/utils/search-map-store";
+
+/** Siempre el mismo array: publicar de nuevo lo mismo no avisa al mapa. */
+const NO_RESULTS: SearchResult[] = [];
+/** "Buscar en esta zona" desde la home: /search sin texto ni filtros, en el área visible (zoneHref). */
+const HOME_BASE = { state: { q: "" }, chips: [] };
+
+/** Lo que la home le publica al mapa: ningún lugar (el mapa de la home no tiene marcadores) y la ubicación, si hay. */
+export const homeMapPublish = (near: LatLng | null): SearchMapPublish => ({ results: NO_RESULTS, near, count: 0, base: HOME_BASE });
 
 export type EntryAsk = {
   /** Debajo de md: la home con el mapa de fondo. En desktop la home no tiene mapa y nunca pide el permiso. */

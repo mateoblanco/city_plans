@@ -236,8 +236,9 @@ export function clearTextHref(state: SearchUrl, chips: ChipRef[], bar: BarRef): 
     .filter((chip) => BAR_FILTER_KINDS.has(chip.kind))
     .map(filterKey)
     .filter((key): key is string => key !== null);
-  // El chip "Cerca mío" no dice de dónde vino: sin loc en la URL, lo pidió el texto.
-  const textNear = chips.some((chip) => chip.kind === "near");
+  // "Cerca mío" escrito ("cerca mío" en el texto) pasa a loc; el de por defecto (la cookie, sin pedirlo) no: queda
+  // como estaba, la ubicación por defecto.
+  const textNear = chips.some((chip) => chip.kind === "near" && chip.fromText);
   return searchHref({
     ...state,
     q: "",

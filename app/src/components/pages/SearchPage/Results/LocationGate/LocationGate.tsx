@@ -38,7 +38,7 @@ const LocationGate = (props: Props) => {
   useEffect(() => {
     if (asked.current) return;
     asked.current = true;
-    void requestLocation().then((result) => {
+    void requestLocation("search").then((result) => {
       const { explicit, state, chips } = latest.current;
       // replace: volver atrás no tiene que caer en la página que pide la ubicación.
       if (result !== "found" && explicit) router.replace(setLocationHref(state, "all", chips));

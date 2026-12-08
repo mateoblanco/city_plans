@@ -7,6 +7,7 @@ import { requestLocation } from "@/components/pages/SearchPage/utils/use-locatio
 import { ExploreSheetContext } from "@/components/pages/SearchPage/utils/explore-sheet";
 import { SHEET_HIGH, SHEET_MID } from "@/components/pages/SearchPage/utils/sheet";
 import styles from "./MyLocationButton.module.scss";
+import { track } from "@/lib/product-analytics/track";
 
 /** Cuánto queda a la vista el aviso de por qué no se pudo. */
 const MESSAGE_MS = 4000;
@@ -34,9 +35,10 @@ const MyLocationButton = (props: Props) => {
   if (sheet.snapPoint === SHEET_HIGH) return null;
 
   const locate = () => {
+    track("my_location_clicked", {});
     setBusy(true);
     setMessage("");
-    void requestLocation().then((result) => {
+    void requestLocation("home_map").then((result) => {
       setBusy(false);
       if (result === "found") return props.onFound();
       setMessage(MESSAGES[result]);

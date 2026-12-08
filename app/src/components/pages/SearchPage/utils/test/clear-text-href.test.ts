@@ -13,17 +13,17 @@ const places = [
   row({ id: "resto", categories: ["restaurant"], tags: ["dinner", "sushi"], neighborhoodId: "POCITOS", diet: { vegan: "has_options", vegetarian: "has_options", glutenFree: "unknown" } }),
 ];
 
-async function search(state: SearchUrl): Promise<SearchResponse> {
+async function search(state: SearchUrl, defaultNear = false): Promise<SearchResponse> {
   const { store } = fakeStore(places);
-  return runSearch(state.q, { store, cache: fakeCache().cache }, { now, remove: state.remove, intent: state.intent, sub: state.sub, filters: state.f, loc: state.loc, userLocation: "-34.905,-56.185" });
+  return runSearch(state.q, { store, cache: fakeCache().cache }, { now, remove: state.remove, intent: state.intent, sub: state.sub, filters: state.f, loc: state.loc, userLocation: "-34.905,-56.185", defaultNear });
 }
 
 const read = (href: string) => Object.fromEntries(new URL(href, "http://x").searchParams);
 const list = (raw: string | undefined) => (raw ? raw.split(",").sort() : []);
 
 /** Borrar el texto con lo que devolvió la búsqueda, como hace el × de /search. */
-async function cleared(state: SearchUrl) {
-  const response = await search(state);
+async function cleared(state: SearchUrl, defaultNear = false) {
+  const response = await search(state, defaultNear);
   return { response, params: read(clearTextHref(state, response.interpreted.chips, response.bar)) };
 }
 
@@ -73,6 +73,13 @@ describe("clearTextHref: borrar el texto", () => {
   it("'cerca mío' del texto pasa a loc=near; un loc de la URL gana", async () => {
     expect((await cleared({ q: "café cerca mío" })).params.loc).toBe("near");
     expect((await cleared({ q: "café cerca mío", loc: "all" })).params.loc).toBe("all");
+  });
+
+  it("cerca mío por defecto (la cookie, sin pedirlo) no pasa a loc: sigue siendo el valor por defecto", async () => {
+    const { response, params } = await cleared({ q: "sushi" }, true);
+    expect(response.interpreted.chips.some((chip) => chip.kind === "near")).toBe(true);
+    expect(params.loc).toBeUndefined();
+    expect((await cleared({ q: "sushi cerca mío" }, true)).params.loc).toBe("near");
   });
 
   it("sin la respuesta de la búsqueda (falló), sólo con la URL", () => {

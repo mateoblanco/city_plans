@@ -65,7 +65,7 @@ const HomeLocation = () => {
           cancelRefresh = refreshGrantedLocation(null, found);
           return;
         }
-        void requestLocation().then((result) => {
+        void requestLocation("home_map").then((result) => {
           if (!cancelled && result === "found") found();
         });
       });

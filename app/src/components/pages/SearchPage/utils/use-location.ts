@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { LEGACY_LOCATION_COOKIE, LOCATION_COOKIE, LOCATION_COOKIE_MAX_AGE, locationCookieValue, metersBetween, parseLocationCookie, type LatLng } from "@/lib/location";
 import { track } from "@/lib/product-analytics/track";
+import type { LocationSurface } from "@/lib/product-analytics/events";
 
 /**
  * La ubicación de la persona para "Cerca mío": se pide al navegador, se redondea (~100 m) y va en la cookie `here`, que
@@ -55,8 +56,11 @@ export function readLocationCookie() {
 
 export type LocateResult = "found" | "denied" | "failed";
 
-/** Pide la ubicación (con el diálogo del navegador si hace falta) y deja el resultado en la cookie. */
-export function requestLocation(): Promise<LocateResult> {
+/**
+ * Pide la ubicación (con el diálogo del navegador si hace falta) y deja el resultado en la cookie. surface: desde dónde
+ * (analítica, location_permission).
+ */
+export function requestLocation(surface: LocationSurface): Promise<LocateResult> {
   return new Promise((resolve) => {
     if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
       writeSkip();
@@ -67,13 +71,13 @@ export function requestLocation(): Promise<LocateResult> {
         sessionLocated = true;
         writeCoords({ lat: coords.latitude, lng: coords.longitude });
         // Sólo si aceptó: nunca las coordenadas.
-        track("location_permission", { result: "granted" });
+        track("location_permission", { result: "granted", surface });
         resolve("found");
       },
       (error) => {
         if (error.code === error.PERMISSION_DENIED) {
           writeDenied();
-          track("location_permission", { result: "denied" });
+          track("location_permission", { result: "denied", surface });
           resolve("denied");
         } else {
           writeSkip();
