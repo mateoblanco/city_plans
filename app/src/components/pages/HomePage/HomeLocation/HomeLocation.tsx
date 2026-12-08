@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { isBot } from "@/lib/bots";
 import type { LatLng } from "@/lib/location";
 import {
@@ -22,11 +22,13 @@ type Located = {
   fix: number;
 };
 
+const noSubscribe = () => () => {};
+
 /** En el servidor no hay cookie (y no se dibuja nada que dependa de esto). */
 const initialLocated = (): Located => ({ near: typeof document === "undefined" ? null : homeMapNear(readLocationCookie()), fix: 0 });
 
 /**
- * La ubicación de la persona en la home: el punto y el centro del mapa de fondo (mobile) y "Abierto ahora cerca tuyo"
+ * La ubicación de la persona en la home: el punto, el centro y los lugares cercanos del mapa de fondo (mobile) y "Abierto ahora cerca tuyo"
  * (las filas, con router.refresh()).
  * - Con coordenadas en la cookie: el mapa se centra ahí y se renuevan sin diálogo (refreshGrantedLocation).
  * - Mobile, sin cookie y sin ser un bot: la pide al entrar, o al cerrarse la bienvenida si se va a mostrar
@@ -38,6 +40,8 @@ const HomeLocation = () => {
   const router = useRouter();
   const mobile = useMobile();
   const [located, setLocated] = useState<Located>(initialLocated);
+  // Los lugares del mapa: sólo donde hay mapa (mobile) y nunca para un bot.
+  const places = useSyncExternalStore(noSubscribe, () => mobile && !isBot(navigator.userAgent), () => false);
 
   const found = useCallback(() => {
     setLocated((current) => ({ near: homeMapNear(readLocationCookie()), fix: current.fix + 1 }));
@@ -82,7 +86,7 @@ const HomeLocation = () => {
 
   return (
     <>
-      <HomeMapPublisher key={located.fix} near={located.near} />
+      <HomeMapPublisher key={located.fix} near={located.near} places={places} />
       {mobile && <MyLocationButton onFound={found} />}
     </>
   );

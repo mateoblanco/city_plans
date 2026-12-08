@@ -19,6 +19,8 @@ import styles from "./HomePage.module.scss";
 const HOME_HEADING = "Lugares para salir en Montevideo";
 /** El título del panel de mobile: sólo para lectores de pantalla (se ve sólo la manija). */
 const SHEET_TITLE = "Inicio";
+/** Con el panel en la baja, el título se ve (si no, quedaba la manija sola sobre un hueco) y al tocarlo sube. */
+const SHEET_LOW_TITLE = "Ver recomendaciones";
 
 type Props = {
   /** Sólo en desarrollo: `?now=` simula la hora de las filas (server/home/dev-now.ts). En producción no se lee. */
@@ -33,7 +35,7 @@ const HomePage = ({ searchParams }: Props) => {
       <HeaderSearch />
       {/* Mobile: todo va en el panel sobre el mapa del layout (sólo la manija arriba; sin región: <main> y el footer son
           landmarks). Desktop: la página de siempre. */}
-      <ExploreSheet title={SHEET_TITLE} hideTitle region={null} bleed>
+      <ExploreSheet title={SHEET_TITLE} hideTitle lowTitle={SHEET_LOW_TITLE} region={null} bleed>
         <div className={styles.sheet}>
           <main id={SKIP_TARGETS.content} data-skip-target>
             {/* WebSite y Organization (nombre del sitio y logo en Google). */}

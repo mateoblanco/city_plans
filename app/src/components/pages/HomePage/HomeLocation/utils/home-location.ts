@@ -1,5 +1,5 @@
 import type { SearchResult } from "@/server/search";
-import { MONTEVIDEO_BOUNDS, type LatLng, type UserLocation } from "@/lib/location";
+import { inMontevideo, type LatLng, type UserLocation } from "@/lib/location";
 import type { SearchMapPublish } from "@/components/pages/SearchPage/utils/search-map-store";
 
 /** Siempre el mismo array: publicar de nuevo lo mismo no avisa al mapa. */
@@ -7,8 +7,24 @@ const NO_RESULTS: SearchResult[] = [];
 /** "Buscar en esta zona" desde la home: /search sin texto ni filtros, en el área visible (zoneHref). */
 const HOME_BASE = { state: { q: "" }, chips: [] };
 
-/** Lo que la home le publica al mapa: ningún lugar (el mapa de la home no tiene marcadores) y la ubicación, si hay. */
-export const homeMapPublish = (near: LatLng | null): SearchMapPublish => ({ results: NO_RESULTS, near, count: 0, base: HOME_BASE });
+/**
+ * Lo que la home le publica al mapa: los lugares cercanos (fetchHomeMapPlaces; mientras llegan, ninguno) y la ubicación,
+ * si hay. El panel sigue siendo la home: los lugares sólo van al mapa (y a la card flotante del marcador tocado).
+ */
+export const homeMapPublish = (near: LatLng | null, results: SearchResult[] = NO_RESULTS): SearchMapPublish => ({
+  results,
+  near,
+  count: results.length,
+  base: HOME_BASE,
+});
+
+/** Los lugares del mapa de la home: "cerca tuyo" en Todo, desde la ubicación de la cookie o el centro (/api/search/nearby). */
+export async function fetchHomeMapPlaces(signal: AbortSignal): Promise<SearchResult[]> {
+  const response = await fetch("/api/search/nearby", { signal });
+  if (!response.ok) throw new Error(`/api/search/nearby: ${response.status}`);
+  const body = (await response.json()) as { results: SearchResult[] };
+  return body.results;
+}
 
 export type EntryAsk = {
   /** Debajo de md: la home con el mapa de fondo. En desktop la home no tiene mapa y nunca pide el permiso. */
@@ -37,7 +53,6 @@ export function entryAsk(input: EntryAsk): "now" | "after-welcome" | "never" {
 /** El punto "Tu ubicación" en el mapa de la home: sólo dentro de Montevideo (fuera, el mapa queda en la ciudad). */
 export function homeMapNear(cookie: UserLocation | null): LatLng | null {
   if (cookie?.kind !== "coords") return null;
-  const { south, west, north, east } = MONTEVIDEO_BOUNDS;
-  const inside = cookie.lat >= south && cookie.lat <= north && cookie.lng >= west && cookie.lng <= east;
-  return inside ? { lat: cookie.lat, lng: cookie.lng } : null;
+  const point = { lat: cookie.lat, lng: cookie.lng };
+  return inMontevideo(point) ? point : null;
 }

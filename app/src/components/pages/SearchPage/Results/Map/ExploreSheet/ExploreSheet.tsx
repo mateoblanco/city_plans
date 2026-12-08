@@ -15,6 +15,7 @@ type Props = {
   title?: string;
   /** Ver ResultsSheet. */
   hideTitle?: boolean;
+  lowTitle?: string;
   region?: string | null;
   bleed?: boolean;
 };
@@ -43,6 +44,7 @@ const ExploreSheet = (props: Props) => {
       pendingLabel={state.locating ? LOCATING_LABEL : undefined}
       title={props.title}
       hideTitle={props.hideTitle}
+      lowTitle={props.lowTitle}
       region={props.region}
       bleed={props.bleed}
       snapPoint={sheet.snapPoint}

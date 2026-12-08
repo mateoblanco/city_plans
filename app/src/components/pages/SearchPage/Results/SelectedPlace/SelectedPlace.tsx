@@ -11,7 +11,7 @@ type Props = {
  * PlaceCard de siempre: tocarla lleva a la ficha.
  */
 const SelectedPlace = (props: Props) => (
-  <div className={styles.selected}>
+  <div className={styles.selected} data-selected-place>
     <PlaceCard place={props.place} surface="map" />
   </div>
 );

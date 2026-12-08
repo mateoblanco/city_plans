@@ -2,7 +2,7 @@
 
 import { AdvancedMarker, APIProvider, Map, useMap } from "@vis.gl/react-google-maps";
 import { memo, use, useEffect, useRef, useSyncExternalStore, type RefObject } from "react";
-import type { Bounds } from "@/lib/location";
+import { MONTEVIDEO_CENTER as MONTEVIDEO, type Bounds } from "@/lib/location";
 import type { IconCategory } from "@shared/icon-categories.ts";
 import MapMarker from "@/components/MapMarker/MapMarker";
 import { useIsActiveMarker } from "../../../utils/hover";
@@ -15,7 +15,6 @@ export type LatLng = { lat: number; lng: number };
 /** cardId: la card del lugar; las sucursales de una marca comparten la card y se resaltan juntas. */
 export type MapPlace = LatLng & { id: string; cardId: string; name: string; iconCategory: IconCategory | null };
 
-const MONTEVIDEO = { lat: -34.9011, lng: -56.1645 };
 const MAP_ID = process.env.NEXT_PUBLIC_GOOGLE_MAP_ID;
 
 /** Desktop: 64px de aire a cada lado al encuadrar. */

@@ -120,6 +120,11 @@
   white-space: nowrap;
 }
 
+// La home en la baja ("Ver recomendaciones"): se toca para subir el panel.
+.lowTitle {
+  cursor: pointer;
+}
+
 // La home: el título sólo para lectores de pantalla; arriba queda la manija sola.
 .hiddenTitle {
   clip: rect(0 0 0 0);

@@ -23,6 +23,11 @@
     pointer-events: auto;
   }
 
+  // La card flotante del marcador tocado (SelectedPlace) ocupa ese lugar: el botón no asoma detrás.
+  body:has([data-selected-place]) & {
+    visibility: hidden;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     transition: none;
   }

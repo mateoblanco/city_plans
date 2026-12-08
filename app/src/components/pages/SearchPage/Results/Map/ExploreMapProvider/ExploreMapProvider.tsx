@@ -76,8 +76,9 @@ const ExploreMapProvider = (props: Props) => {
     if (mapVisible && !clientIsBot()) startMapsLoad();
   }, [mapVisible]);
 
-  // Mobile: si el lugar ya no está entre los visibles (otra búsqueda u otra página), no hay card. Sólo en /search.
-  const selected = onSearch && mobile && selectedId ? state.results.find((place) => place.id === selectedId) : undefined;
+  // Mobile: si el lugar ya no está entre los visibles (otra búsqueda u otra página), no hay card. En /search y en la
+  // home (sus lugares cercanos).
+  const selected = mobile && selectedId ? state.results.find((place) => place.id === selectedId) : undefined;
   const selectedVisible = selected?.id ?? null;
   useEffect(() => {
     hover.setSelected(selectedVisible);

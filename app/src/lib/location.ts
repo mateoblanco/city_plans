@@ -27,6 +27,14 @@ export const LOCATION_COOKIE_MAX_AGE = { coords: 2 * 60, denied: 365 * 24 * 60 *
 
 /** Montevideo con margen: una zona se recorta a esto y una que cae afuera se descarta. */
 export const MONTEVIDEO_BOUNDS: Bounds = { south: -35.05, west: -56.6, north: -34.6, east: -55.9 };
+/** El centro del mapa sin ubicación (y de "cerca" en la home, sin ubicación de la persona). */
+export const MONTEVIDEO_CENTER: LatLng = { lat: -34.9011, lng: -56.1645 };
+
+/** Dentro de Montevideo (MONTEVIDEO_BOUNDS). */
+export const inMontevideo = (point: LatLng) => {
+  const { south, west, north, east } = MONTEVIDEO_BOUNDS;
+  return point.lat >= south && point.lat <= north && point.lng >= west && point.lng <= east;
+};
 
 const COORD = /^-?\d{1,3}(\.\d{1,6})?$/;
 

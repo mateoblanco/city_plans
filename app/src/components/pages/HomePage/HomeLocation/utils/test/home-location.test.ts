@@ -48,10 +48,10 @@ describe("homeMapNear", () => {
   });
 });
 
-describe("el mapa de la home no publica lugares", () => {
+describe("lo que la home publica en el mapa", () => {
   const result = { id: "p1", lat: -34.9, lng: -56.16, name: "Uno", iconCategory: null, branches: [] } as unknown as SearchResult;
 
-  it("al volver de una búsqueda: sin marcadores, con un encuadre nuevo y en la ubicación", () => {
+  it("al volver de una búsqueda, antes de que lleguen los cercanos: sin marcadores, con un encuadre nuevo y en la ubicación", () => {
     const store = createSearchMapStore();
     store.begin();
     store.publish({ results: [result], near: null, count: 1 });
@@ -70,6 +70,21 @@ describe("el mapa de la home no publica lugares", () => {
     expect(home.fitKey).toBe(searchFit + 1);
     // "Buscar en esta zona" desde la home: /search sin texto.
     expect(home.base).toEqual({ state: { q: "" }, chips: [] });
+  });
+
+  it("con los lugares cercanos: sus marcadores y otro encuadre (la publicación se vuelve a montar)", () => {
+    const store = createSearchMapStore();
+    store.begin();
+    store.publish(homeMapPublish({ lat: -34.906, lng: -56.191 }));
+    const empty = store.getState().fitKey;
+    store.end();
+    store.begin();
+    store.publish(homeMapPublish({ lat: -34.906, lng: -56.191 }, [result]));
+    const state = store.getState();
+    expect(state.places.map((place) => place.id)).toEqual(["p1"]);
+    expect(state.results).toEqual([result]);
+    expect(state.count).toBe(1);
+    expect(state.fitKey).toBe(empty + 1);
   });
 
   it("sin ubicación: sin punto (el mapa queda en Montevideo)", () => {

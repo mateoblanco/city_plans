@@ -21,6 +21,11 @@ type Props = {
   /** El título sólo para lectores de pantalla (la home: sólo la manija). */
   hideTitle?: boolean;
   /**
+   * En la baja, un título visible en lugar del oculto (la home: "Ver recomendaciones"; sin él, en la baja se vería sólo
+   * la manija). Tocarlo sube el panel a la media.
+   */
+  lowTitle?: string;
+  /**
    * El nombre de la región con scroll ("Resultados"). null: sin región, para un contenido que trae sus propios landmarks
    * (la home: <main> y el footer no pueden ir dentro de otro landmark).
    */
@@ -51,6 +56,8 @@ const ResultsSheet = (props: Props) => {
   const dismissing = useRef(false);
   // Dónde se apoyó el dedo (o el mouse) en la manija: si al soltar se movió, fue un arrastre del Drawer, no un toque.
   const pointerDown = useRef<{ x: number; y: number } | null>(null);
+  const titleDown = useRef<{ x: number; y: number } | null>(null);
+  const lowTitle = props.snapPoint === SHEET_LOW ? props.lowTitle : undefined;
   const expanded = props.snapPoint === SHEET_HIGH;
   const region = props.region === undefined ? "Resultados" : props.region;
   // Lo que sube y baja la manija: los resultados o, sin región (la home), el panel.
@@ -110,7 +117,24 @@ const ResultsSheet = (props: Props) => {
                 if (tap) props.onSnapPointChange(nextSnapPoint(props.snapPoint));
               }}
             />
-            <Drawer.Title className={props.hideTitle ? styles.hiddenTitle : styles.title}>{props.title ?? resultsCountLabel(props.count, props.nearby, props.pendingLabel)}</Drawer.Title>
+            {lowTitle ? (
+              // Con el dedo o el mouse (el teclado tiene la manija): un toque, no un arrastre, sube el panel.
+              <Drawer.Title
+                className={`${styles.title} ${styles.lowTitle}`}
+                onPointerDown={(event) => {
+                  titleDown.current = { x: event.clientX, y: event.clientY };
+                }}
+                onClick={(event) => {
+                  const tap = isTap(titleDown.current, { x: event.clientX, y: event.clientY, detail: event.detail });
+                  titleDown.current = null;
+                  if (tap) props.onSnapPointChange(SHEET_MID);
+                }}
+              >
+                {lowTitle}
+              </Drawer.Title>
+            ) : (
+              <Drawer.Title className={props.hideTitle ? styles.hiddenTitle : styles.title}>{props.title ?? resultsCountLabel(props.count, props.nearby, props.pendingLabel)}</Drawer.Title>
+            )}
             {/* Si el foco entra a la lista con el panel en la baja (Tab, "Ir a los resultados"), sube a la media: si no, se
                 enfocaría algo invisible. */}
             <Drawer.Content
