@@ -15,7 +15,7 @@ type Props = {
 
 /**
  * Región viva de /search, visualmente oculta (en mobile también: el título del panel no es una región viva, así que no
- * se anuncia dos veces). Vive en MapSync, fuera del Suspense con key de la búsqueda, así no se vuelve a crear con cada
+ * se anuncia dos veces). Vive en ExploreMapProvider, fuera del Suspense con key de la búsqueda, así no se vuelve a crear con cada
  * búsqueda: dice "Buscando…" y después "N lugares". La key del span es la búsqueda: si la nueva trae la misma cantidad,
  * el texto se vuelve a insertar y se anuncia igual; con "Ver más" (misma búsqueda) no cambia nada y no se anuncia.
  */

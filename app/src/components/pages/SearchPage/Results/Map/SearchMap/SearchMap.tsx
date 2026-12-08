@@ -35,7 +35,14 @@ type FitBoundsProps = {
  * Lo que hizo el programa con la cámara, para distinguirlo de lo que hizo la persona: programmatic mientras dura un
  * encuadre (hasta el próximo idle o un tope de tiempo) y reference, la vista después del último encuadre o búsqueda.
  */
-type CameraState = { programmatic: boolean; reference: Bounds | null; fitted: boolean; timer: ReturnType<typeof setTimeout> | null };
+type CameraState = {
+  programmatic: boolean;
+  reference: Bounds | null;
+  fitted: boolean;
+  timer: ReturnType<typeof setTimeout> | null;
+  /** El último encuadre: en qué mapa y por qué búsqueda (fitKey). */
+  last: { map: GoogleMap; fitKey: number } | null;
+};
 
 type GoogleMap = NonNullable<ReturnType<typeof useMap>>;
 
@@ -82,7 +89,12 @@ const FitBounds = (props: FitBoundsProps) => {
 
   useEffect(() => {
     if (!map) return;
-    const { places, bottomInset, zone, camera } = latest.current;
+    const { places, bottomInset, zone, camera, fitKey } = latest.current;
+    // El mismo mapa vuelve a aparecer (oculto y vuelto a mostrar: la página o el mapa salen de un Activity, con
+    // reuseMaps) sin una búsqueda nueva: queda la vista que dejó la persona.
+    const last = camera.current.last;
+    if (last && last.map === map && last.fitKey === fitKey) return;
+    camera.current.last = { map, fitKey };
     const fitted = camera.current.fitted;
     camera.current.fitted = true;
     // Buscar en una zona no mueve el mapa: la persona ya eligió la vista. Esa vista pasa a ser la referencia.
@@ -198,7 +210,7 @@ const MapContent = (props: Props) => {
   const store = use(SearchMapContext);
   const { places, near, fitKey, zone } = useSyncExternalStore(store.subscribe, store.getState, store.getState);
   const points = near ? [...places, near] : places;
-  const camera = useRef<CameraState>({ programmatic: false, reference: null, fitted: false, timer: null });
+  const camera = useRef<CameraState>({ programmatic: false, reference: null, fitted: false, timer: null, last: null });
   // El mapa se crea con la primera búsqueda (Maps JS ya se viene bajando desde antes: maps-loader). Creado antes,
   // bajaría los tiles de Montevideo y después, al encuadrar, todos de nuevo.
   if (fitKey === 0) return null;
@@ -212,6 +224,9 @@ const MapContent = (props: Props) => {
       disableDefaultUI
       clickableIcons={false}
       gestureHandling="greedy"
+      // Ocultarlo (Activity: la página que Next guarda al navegar, o el mapa fuera de /search) desmonta sus efectos; sin
+      // esto, al volver se crearía otro google.maps.Map (otra carga cobrada). Así vuelve el mismo, con su vista.
+      reuseMaps
       onClick={props.onMapClick}
     >
       {places.map((place) => (
@@ -229,7 +244,7 @@ const MapContent = (props: Props) => {
 };
 
 /**
- * Memoizado y con props estables: ni el host (MapSync, que se re-renderiza al arrastrar el panel) ni una búsqueda nueva
+ * Memoizado y con props estables: ni el host (ExploreMapProvider, que se re-renderiza al arrastrar el panel) ni una búsqueda nueva
  * lo vuelven a renderizar; lo que cambia lo lee MapContent.
  */
 const SearchMap = memo(function SearchMap(props: Props) {

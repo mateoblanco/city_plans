@@ -48,8 +48,8 @@ type Props = {
 /**
  * La lista de una búsqueda. La respuesta trae todos los resultados: el scroll infinito suma la página siguiente sin
  * volver a buscar, y el mapa muestra sólo las cards visibles. Al llegar al final, el aviso de que no hay más.
- * El mapa y el panel de mobile (ResultsSheet) están afuera, en MapSync: se vuelve a montar sólo esta lista con cada
- * búsqueda o filtro, y le publica al mapa lo visible.
+ * El mapa (en el layout: ExploreMapProvider) y el panel de mobile (ExploreSheet) están afuera: se vuelve a montar sólo
+ * esta lista con cada búsqueda o filtro, y le publica al mapa lo visible.
  */
 const ResultsView = (props: Props) => {
   const [pages, setPages] = useState(1);

@@ -3,7 +3,7 @@ import HeaderSearch from "@/components/HeaderSearch/HeaderSearch";
 import SkipLinks from "@/components/SkipLinks/SkipLinks";
 import { SKIP_TARGETS } from "@/components/SkipLinks/utils/skip-targets";
 import PageScrollLock from "./PageScrollLock/PageScrollLock";
-import MapSync from "./Results/Map/MapSync/MapSync";
+import ExploreSheet from "./Results/Map/ExploreSheet/ExploreSheet";
 import ResultsSkeleton from "./Results/ResultsSkeleton/ResultsSkeleton";
 import SearchResults from "./Results/SearchResults/SearchResults";
 import { readParams, searchKey, type SearchParams } from "./utils/search-params";
@@ -14,7 +14,8 @@ type ResultsProps = {
 };
 
 // Lee los parámetros (instantáneo) fuera del Suspense de la búsqueda: con ellos arma la key, para que el skeleton
-// vuelva a aparecer en cada búsqueda nueva. La key vuelve a montar sólo la lista: el mapa (MapSync) está afuera. Sin
+// vuelva a aparecer en cada búsqueda nueva. La key vuelve a montar sólo la lista: el mapa está afuera, en el layout
+// de `(explore)` (ExploreMapProvider). Sin
 // texto, filtros ni intención trae todos los publicados.
 const Results = async (props: ResultsProps) => {
   const params = await readParams(props.searchParams);
@@ -45,12 +46,13 @@ const SearchPage = (props: Props) => {
       <HeaderSearch searchParams={props.searchParams} />
 
       <main id={SKIP_TARGETS.content} className={styles.list} data-skip-target>
-        {/* El mapa queda montado entre búsquedas: la key del Suspense de Results aplica sólo a la lista. */}
-        <MapSync>
+        {/* El mapa (en el layout) queda montado entre búsquedas: la key del Suspense de Results aplica sólo a la lista.
+            En mobile, la lista va en el panel (ExploreSheet). */}
+        <ExploreSheet>
           <Suspense fallback={<ResultsSkeleton />}>
             <Results searchParams={props.searchParams} />
           </Suspense>
-        </MapSync>
+        </ExploreSheet>
       </main>
     </>
   );

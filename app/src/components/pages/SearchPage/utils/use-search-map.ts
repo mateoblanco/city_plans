@@ -6,7 +6,7 @@ import type { LatLng } from "../Results/Map/SearchMap/SearchMap";
 import type { NearbyCount } from "./results-count";
 import { createSearchMapStore, type SearchMapPublish, type SearchMapStore } from "./search-map-store";
 
-/** El store que la lista usa para pasarle lo visible al mapa persistente (lo provee MapSync). */
+/** El store que la lista usa para pasarle lo visible al mapa persistente (lo provee ExploreMapProvider, en el layout de `(explore)`). */
 export const SearchMapContext = createContext<SearchMapStore>(createSearchMapStore());
 
 /**

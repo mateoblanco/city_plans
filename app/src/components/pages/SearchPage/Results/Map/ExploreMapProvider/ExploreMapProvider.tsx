@@ -1,12 +1,12 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useSelectedLayoutSegment } from "next/navigation";
+import { Activity, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { preconnect } from "react-dom";
 import MapColumn from "../MapColumn/MapColumn";
 import { startMapsLoad } from "../SearchMap/maps-loader";
 import ResultsAnnouncer from "../../ResultsAnnouncer/ResultsAnnouncer";
-import ResultsSheet from "../../ResultsSheet/ResultsSheet";
 import ZoneButton from "../ZoneButton/ZoneButton";
 import SelectedPlace from "../../SelectedPlace/SelectedPlace";
 import { SHEET_HIGH, SHEET_LOW, SHEET_MID, type SheetSnapPoint } from "../../../utils/sheet";
@@ -14,6 +14,7 @@ import { cardId, createHoverStore, HoverContext } from "../../../utils/hover";
 import { createSearchMapStore, INITIAL_SEARCH_MAP_STATE } from "../../../utils/search-map-store";
 import { LOCATING_LABEL } from "../../../utils/results-count";
 import { SearchMapContext } from "../../../utils/use-search-map";
+import { ExploreSheetContext } from "../../../utils/explore-sheet";
 import { useMobile } from "../../../utils/use-mobile";
 import { resultRef } from "../../../utils/result-positions";
 import { track } from "@/lib/product-analytics/track";
@@ -23,16 +24,27 @@ import { track } from "@/lib/product-analytics/track";
 const SearchMap = dynamic(() => import("../SearchMap/SearchMap"), { ssr: false });
 
 type Props = {
-  /** La lista: el Suspense de la búsqueda (con su key), renderizado en el server. */
+  /** La página de `(explore)`: la home o /search. */
   children: ReactNode;
 };
 
 /**
- * El mapa de /search y el estado compartido con la lista. Vive fuera del Suspense con key de la búsqueda: se monta
- * una vez y cada búsqueda o filtro sólo le pasa sus puntos (la lista los publica en SearchMapContext). También es el
- * dueño del panel de mobile (ResultsSheet, siempre montado): su altura no se pierde al cambiar un filtro.
+ * El mapa de `(explore)` (la home y /search) y el estado compartido con la lista. Vive en el layout: se monta una vez y
+ * no se recrea al cambiar de búsqueda ni de página (dos mapas vivos serían dos cargas de Google). La lista publica sus
+ * puntos en SearchMapContext; el panel de mobile de cada página (ExploreSheet) lee su altura de ExploreSheetContext,
+ * que vive acá: no se pierde al cambiar un filtro ni al ir y volver de la home.
+ *
+ * Por ahora el mapa se ve sólo en /search. Fuera de /search, una vez montado queda oculto (Activity): volver no lo crea
+ * de nuevo.
  */
-const MapSync = (props: Props) => {
+const ExploreMapProvider = (props: Props) => {
+  // null en la home, "search" en /search. Con pathnames estáticos se resuelve al prerenderizar (no abre un hueco).
+  const segment = useSelectedLayoutSegment();
+  const mapVisible = segment === "search";
+  // Montado alguna vez: desde ahí queda en el árbol, oculto cuando no se ve.
+  const [mapUsed, setMapUsed] = useState(mapVisible);
+  if (mapVisible && !mapUsed) setMapUsed(true);
+
   const [hover] = useState(createHoverStore);
   const [store] = useState(createSearchMapStore);
   const state = useSyncExternalStore(store.subscribe, store.getState, () => INITIAL_SEARCH_MAP_STATE);
@@ -40,13 +52,18 @@ const MapSync = (props: Props) => {
   const [snapPoint, setSnapPoint] = useState<SheetSnapPoint>(SHEET_MID);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  // Maps JS lo antes posible, sin esperar el chunk de SearchMap (no bloquea: es un script async).
-  preconnect("https://maps.googleapis.com");
-  preconnect("https://maps.gstatic.com", { crossOrigin: "anonymous" });
-  useEffect(startMapsLoad, []);
+  // Maps JS lo antes posible, sin esperar el chunk de SearchMap (no bloquea: es un script async). Sólo con el mapa a
+  // la vista: la home no lo baja.
+  if (mapVisible) {
+    preconnect("https://maps.googleapis.com");
+    preconnect("https://maps.gstatic.com", { crossOrigin: "anonymous" });
+  }
+  useEffect(() => {
+    if (mapVisible) startMapsLoad();
+  }, [mapVisible]);
 
-  // Mobile: si el lugar ya no está entre los visibles (otra búsqueda), no hay card.
-  const selected = mobile && selectedId ? state.results.find((place) => place.id === selectedId) : undefined;
+  // Mobile: si el lugar ya no está entre los visibles (otra búsqueda u otra página), no hay card.
+  const selected = mapVisible && mobile && selectedId ? state.results.find((place) => place.id === selectedId) : undefined;
   const selectedVisible = selected?.id ?? null;
   useEffect(() => {
     hover.setSelected(selectedVisible);
@@ -82,35 +99,15 @@ const MapSync = (props: Props) => {
     if (next !== SHEET_LOW) setSelectedId(null);
     setSnapPoint(next);
   }, []);
+  const sheetState = useMemo(() => ({ snapPoint, onSnapPointChange: changeSnapPoint }), [snapPoint, changeSnapPoint]);
 
   // El panel arranca a media pantalla: los marcadores se encuadran arriba de él (el mapa ya termina en la baja).
   const bottomInset = useMemo(() => (mobile ? Math.round(window.innerHeight * SHEET_MID - parseFloat(SHEET_LOW)) : 0), [mobile]);
 
-  const map = (
-    <MapColumn>
-      <SearchMap
-        onHover={hover.setHovered}
-        onSelect={select}
-        onMapClick={closeSelected}
-        bottomInset={bottomInset}
-      />
-      {/* Arriba y centrado sobre el mapa, también en mobile: fuera del panel (dentro, el Drawer tomaba el toque como
-          arrastre). Con el panel en la alta el mapa no se ve: no va. */}
-      {!(mobile && snapPoint === SHEET_HIGH) && <ZoneButton />}
-    </MapColumn>
-  );
-
-  // Mobile: el panel (Drawer) se monta con la primera búsqueda que llega y después queda montado para las siguientes.
-  // Antes, la lista y su skeleton ya se ven como el panel a media altura (CSS de ResultsView y ResultsSkeleton). Si el
-  // Drawer se montara de entrada, mediría su alto con el header todavía sin la barra de filtros (llega con la búsqueda)
-  // y el panel saltaría.
-  const sheet = mobile && state.fitKey > 0;
-  // Esperando la ubicación de la persona (LocationGate).
-  const pendingLabel = state.locating ? LOCATING_LABEL : undefined;
-
   // Con el panel en la alta, el header esconde la barra de filtros (Header.module.scss, html[data-sheet-high]): la
   // lista gana ese alto (el popup mide siempre hasta el header sin esa barra: --header-offset-collapsed, HeaderOffset).
-  const sheetHigh = sheet && snapPoint === SHEET_HIGH;
+  // El panel (ExploreSheet) se monta con la primera búsqueda que llega: antes no hay nada que esconder.
+  const sheetHigh = mapVisible && mobile && state.fitKey > 0 && snapPoint === SHEET_HIGH;
   useEffect(() => {
     if (!sheetHigh) return;
     const root = document.documentElement;
@@ -120,28 +117,38 @@ const MapSync = (props: Props) => {
     };
   }, [sheetHigh]);
 
-  // Cada cosa en su lugar fijo del árbol: el mapa nunca se vuelve a montar (ni al pasar la lista al panel).
+  // Esperando la ubicación de la persona (LocationGate).
+  const pendingLabel = state.locating ? LOCATING_LABEL : undefined;
+
+  // Cada cosa en su lugar fijo del árbol: el mapa nunca se vuelve a montar.
   return (
     <SearchMapContext value={store}>
       <HoverContext value={hover}>
-        <ResultsAnnouncer pending={state.pending || state.locating} count={state.count} nearby={state.nearby} fitKey={state.fitKey} pendingLabel={pendingLabel} />
-        {!sheet && props.children}
-        {map}
-        {selected && <SelectedPlace place={selected} />}
-        {sheet && (
-          <ResultsSheet
-            count={state.pending || state.locating ? null : state.count}
-            nearby={state.nearby}
-            pendingLabel={pendingLabel}
-            snapPoint={snapPoint}
-            onSnapPointChange={changeSnapPoint}
-          >
-            {props.children}
-          </ResultsSheet>
-        )}
+        <ExploreSheetContext value={sheetState}>
+          {mapVisible && (
+            <ResultsAnnouncer pending={state.pending || state.locating} count={state.count} nearby={state.nearby} fitKey={state.fitKey} pendingLabel={pendingLabel} />
+          )}
+          {props.children}
+          {mapUsed && (
+            <Activity mode={mapVisible ? "visible" : "hidden"}>
+              <MapColumn>
+                <SearchMap
+                  onHover={hover.setHovered}
+                  onSelect={select}
+                  onMapClick={closeSelected}
+                  bottomInset={bottomInset}
+                />
+                {/* Arriba y centrado sobre el mapa, también en mobile: fuera del panel (dentro, el Drawer tomaba el toque
+                    como arrastre). Con el panel en la alta el mapa no se ve: no va. */}
+                {!(mobile && snapPoint === SHEET_HIGH) && <ZoneButton />}
+              </MapColumn>
+            </Activity>
+          )}
+          {selected && <SelectedPlace place={selected} />}
+        </ExploreSheetContext>
       </HoverContext>
     </SearchMapContext>
   );
 };
 
-export default MapSync;
+export default ExploreMapProvider;

@@ -6,8 +6,8 @@ import { mapPlaces, stableMapPlaces } from "./pagination";
 import type { NearbyCount } from "./results-count";
 
 /**
- * Lo que la lista de /search le pasa al mapa. El mapa (MapSync) vive fuera del Suspense con key de la búsqueda y se
- * monta una vez; la lista (ResultsView), que se vuelve a montar con cada búsqueda o filtro, publica acá lo visible.
+ * Lo que la lista de /search le pasa al mapa. El mapa (ExploreMapProvider, en el layout de `(explore)`) vive fuera
+ * del Suspense con key de la búsqueda y se monta una vez; la lista (ResultsView), que se vuelve a montar con cada búsqueda o filtro, publica acá lo visible.
  */
 export type SearchMapState = {
   /** Un punto por card visible y por sucursal; el mismo objeto por id mientras no cambie (ver stableMapPlaces). */

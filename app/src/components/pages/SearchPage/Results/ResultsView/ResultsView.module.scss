@@ -22,7 +22,7 @@
   z-index: 2;
 
   // Mobile ya en el panel (ResultsSheet, que pone el padding lateral y el scroll): sólo la lista. El panel lo monta
-  // MapSync con la primera búsqueda; esta misma lista pasa de un lado al otro sin cambiar de clase.
+  // ExploreSheet con la primera búsqueda; esta misma lista pasa de un lado al otro sin cambiar de clase.
   :global([data-drawer-content]) & {
     background-color: transparent;
     border-radius: 0;

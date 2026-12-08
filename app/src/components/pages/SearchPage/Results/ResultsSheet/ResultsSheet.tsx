@@ -15,6 +15,8 @@ type Props = {
   nearby: NearbyCount | null;
   /** Mientras busca: el título ("Buscando…" o "Buscando cerca tuyo…"). */
   pendingLabel?: string;
+  /** Otro título en lugar de "N lugares" (fuera de /search). */
+  title?: string;
   snapPoint: SheetSnapPoint;
   onSnapPointChange: (snapPoint: SheetSnapPoint) => void;
   children: ReactNode;
@@ -90,7 +92,7 @@ const ResultsSheet = (props: Props) => {
                 if (tap) props.onSnapPointChange(nextSnapPoint(props.snapPoint));
               }}
             />
-            <Drawer.Title className={styles.title}>{resultsCountLabel(props.count, props.nearby, props.pendingLabel)}</Drawer.Title>
+            <Drawer.Title className={styles.title}>{props.title ?? resultsCountLabel(props.count, props.nearby, props.pendingLabel)}</Drawer.Title>
             {/* Si el foco entra a la lista con el panel en la baja (Tab, "Ir a los resultados"), sube a la media: si no, se
                 enfocaría algo invisible. */}
             <Drawer.Content

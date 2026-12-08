@@ -3,8 +3,8 @@
 import { createContext, use, useSyncExternalStore } from "react";
 
 /**
- * Hover compartido entre la lista y el mapa de /search (lo crea y lo provee el host del mapa, MapSync). Va en su propio
- * módulo, sin dependencias: PlaceCard también se usa en la home y en la ficha, y si lo importara de MapSync se llevaría
+ * Hover compartido entre la lista y el mapa de /search (lo crea y lo provee el host del mapa, ExploreMapProvider). Va en su propio
+ * módulo, sin dependencias: PlaceCard también se usa en la home y en la ficha, y si lo importara de ExploreMapProvider se llevaría
  * a esas páginas el Drawer, el Select y el resto del panel de resultados.
  *
  * Es un store externo y estable (el contexto nunca cambia): cada card y cada marcador se suscriben sólo a si su id es el
