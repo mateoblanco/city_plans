@@ -1,7 +1,7 @@
 import styles from "./ChipSkeletons.module.scss";
 
 type Props = {
-  /** "filters": los 5 filtros de la barra (Dónde, Precio, Dieta, Descuentos, Abierto ahora); "subs": sub-filtros. */
+  /** "filters": los 5 filtros de la barra (Dónde, Abierto ahora, Precio, Dieta, Descuentos); "subs": sub-filtros. */
   kind: "filters" | "subs";
 };
 

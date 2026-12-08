@@ -85,10 +85,11 @@ const FilterBar = (props: Props) => {
           del buscador, IntentTabs). Si no entra, scroll horizontal con degradado (ScrollFade). */}
       <ScrollFade className={styles.line} desktop>
         <LocationSelect options={neighborhoods} chips={neighborhoodChips} state={props.state} location={props.location} deferLocation={props.deferLocation} />
+        {/* Dónde y cuándo primero: "Abierto ahora" va pegado al lugar. */}
+        <Toggle {...toggle} kind="openAt" id="now" text="Abierto ahora" />
         <PriceSelect options={prices} chips={priceChips} state={props.state} />
         <DietSelect options={diets} chips={dietChips} state={props.state} />
         {discountProviders.length > 0 && <DiscountFilter providers={discountProviders} active={activeDiscounts} state={props.state} />}
-        <Toggle {...toggle} kind="openAt" id="now" text="Abierto ahora" />
         {showSubs && (
           <>
             <hr className={styles.divider} />
