@@ -9,7 +9,8 @@ import styles from './Search.module.scss';
 import { Input } from '@base-ui/react/input';
 import ArrowRight from "@/assets/arrow_right.svg";
 import Close from "@/assets/close.svg";
-import { createClearer, escapeAction } from "./utils/clear";
+import { clearsToHome, createClearer, escapeAction } from "./utils/clear";
+import { desktopQuery } from "@/components/pages/SearchPage/utils/use-mobile";
 import { DEFAULT_PLACEHOLDER, PLACEHOLDER_INTERVAL_MS, placeholdersFor } from "./utils/placeholders";
 import { markSearchOrigin } from "@/lib/product-analytics/track";
 
@@ -122,18 +123,30 @@ const Search = (props: Props) => {
     return () => setValue("");
   }, [resetOnHide]);
 
-  // Borrar el texto: el × y Escape. En /search, además, vuelve a buscar sin texto (una sola vez por borrado).
+  // Borrar el texto: el × y Escape. En /search, además, vuelve a buscar sin texto (una sola vez por borrado); en mobile,
+  // si no queda nada puesto, vuelve a la home.
   const clearHrefRef = useRef(props.clearHref);
   useEffect(() => {
     clearHrefRef.current = props.clearHref;
   }, [props.clearHref]);
+  // Lo que la URL tenía además del texto: sin nada, en mobile, borrar vuelve a la home (clearsToHome).
+  const urlState = { filters: props.filters, loc: props.loc, intent: props.intent };
+  const urlStateRef = useRef(urlState);
+  useEffect(() => {
+    urlStateRef.current = urlState;
+  });
   // Se crea con el primer borrado (en un handler): guarda la navegación pendiente entre borrados seguidos.
   const clearer = useRef<(() => Promise<void>) | null>(null);
   const clear = () => {
     setValue("");
     inputRef.current?.focus();
     clearer.current ??= createClearer({
-      href: () => clearHrefRef.current,
+      href: () => {
+        const href = clearHrefRef.current;
+        if (!href) return undefined;
+        // Se mira al borrar (no al renderizar: en el servidor no hay ancho de pantalla).
+        return clearsToHome({ mobile: !desktopQuery("md").matches, ...urlStateRef.current }) ? Promise.resolve("/") : href;
+      },
       // El DOM puede no estar actualizado todavía cuando llega la URL: se mira lo último escrito.
       stillEmpty: () => !latestValue.current.trim(),
       navigate: (href) => router.push(href),

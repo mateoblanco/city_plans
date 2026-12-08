@@ -34,3 +34,13 @@ export function createClearer(deps: ClearerDeps) {
     return pending;
   };
 }
+
+/**
+ * Si borrar el texto vuelve a la home: sólo en mobile, en /search (hay URL de borrado) y con una URL que no tenía nada
+ * más que el texto (sin filtros, intención ni ubicación). Lo que el texto prendió solo (una intención por "pizza",
+ * "Cerca mío" por defecto) no cuenta: se borra con el texto. En la home el mismo mapa muestra el panel de inicio, en
+ * lugar de una lista de todos los lugares. En desktop, la búsqueda sin texto (clearTextHref).
+ */
+export function clearsToHome(state: { mobile: boolean; filters?: string | null; loc?: string | null; intent?: string | null }): boolean {
+  return state.mobile && !state.filters && !state.loc && !state.intent;
+}

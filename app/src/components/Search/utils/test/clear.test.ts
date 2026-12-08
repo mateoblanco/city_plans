@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createClearer, escapeAction } from "../clear";
+import { clearsToHome, createClearer, escapeAction } from "../clear";
 
 describe("escapeAction", () => {
   it("primero cierra el desplegable, después borra y, sin texto, saca el foco", () => {
@@ -49,5 +49,22 @@ describe("createClearer", () => {
     const navigate = vi.fn();
     await expect(createClearer({ href: () => Promise.reject(new Error("x")), stillEmpty: () => true, navigate })()).resolves.toBeUndefined();
     expect(navigate).not.toHaveBeenCalled();
+  });
+});
+
+describe("clearsToHome", () => {
+  it("mobile y la URL sólo con el texto: la home", () => {
+    expect(clearsToHome({ mobile: true })).toBe(true);
+    expect(clearsToHome({ mobile: true, filters: "", loc: null, intent: null })).toBe(true);
+  });
+
+  it("mobile con algo elegido en la URL (filtros, ubicación, intención): la búsqueda sin texto", () => {
+    expect(clearsToHome({ mobile: true, filters: "open:now" })).toBe(false);
+    expect(clearsToHome({ mobile: true, loc: "near" })).toBe(false);
+    expect(clearsToHome({ mobile: true, intent: "bars" })).toBe(false);
+  });
+
+  it("desktop: nunca", () => {
+    expect(clearsToHome({ mobile: false })).toBe(false);
   });
 });
