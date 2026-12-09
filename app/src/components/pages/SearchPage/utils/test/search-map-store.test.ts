@@ -28,6 +28,32 @@ describe("el mapa persistente", () => {
     more.places.slice(0, 12).forEach((point, index) => expect(point).toBe(first.places[index]));
   });
 
+  it("encuadra la primera página: focus son sus puntos, sin sucursales", () => {
+    const store = createSearchMapStore();
+    const all = [place("a", -34.9, [{ id: "a-2", lat: -34.8, lng: -56.1 }] as unknown as SearchResult["branches"]), ...places(20)];
+    store.begin();
+    store.publish({ results: all, focus: all.slice(0, 12), near: null, count: 21 });
+    const state = store.getState();
+    expect(state.places).toHaveLength(22);
+    expect(state.focus.map((point) => point.id)).toEqual(all.slice(0, 12).map((result) => result.id));
+    // Los mismos objetos que places.
+    expect(state.focus[0]).toBe(state.places[0]);
+  });
+
+  it("sin focus, encuadra todos", () => {
+    const store = createSearchMapStore();
+    store.begin();
+    store.publish({ results: places(3), near: null, count: 3 });
+    expect(store.getState().focus).toHaveLength(3);
+  });
+
+  it("pedir que la lista muestre una card", () => {
+    const store = createSearchMapStore();
+    store.reveal("p7");
+    store.reveal("p7");
+    expect(store.getState().reveal).toEqual({ id: "p7", seq: 2 });
+  });
+
   it("publicar lo mismo no avisa", () => {
     const store = createSearchMapStore();
     const results = places(3);

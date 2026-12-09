@@ -7,12 +7,16 @@ import type { NearbyCount } from "./results-count";
 
 /**
  * Lo que la lista de /search le pasa al mapa. El mapa (ExploreMapProvider, en el layout de `(explore)`) vive fuera
- * del Suspense con key de la búsqueda y se monta una vez; la lista (ResultsView), que se vuelve a montar con cada búsqueda o filtro, publica acá lo visible.
+ * del Suspense con key de la búsqueda y se monta una vez; la lista (ResultsView), que se vuelve a montar con cada
+ * búsqueda o filtro, publica acá todos sus resultados (el mapa y la lista son dos formas de verlos) y la primera página,
+ * que es lo que se encuadra.
  */
 export type SearchMapState = {
-  /** Un punto por card visible y por sucursal; el mismo objeto por id mientras no cambie (ver stableMapPlaces). */
+  /** Un punto por resultado y por sucursal; el mismo objeto por id mientras no cambie (ver stableMapPlaces). */
   places: MapPlace[];
-  /** Las cards visibles: de acá sale la card flotante del marcador tocado (mobile). */
+  /** Los puntos de las cards de la primera página (sin sucursales): de acá sale el encuadre. */
+  focus: MapPlace[];
+  /** Todos los resultados: de acá sale la card flotante del marcador tocado (mobile). */
   results: SearchResult[];
   /** Cerca mío: la ubicación (redondeada) con la que se buscó. */
   near: LatLng | null;
@@ -35,10 +39,14 @@ export type SearchMapState = {
   base: { state: SearchUrl; chips: ChipRef[] } | null;
   /** Esperando la ubicación de la persona (primera búsqueda con cerca mío): "Buscando cerca tuyo…". */
   locating: boolean;
+  /** Desktop: click en un marcador cuya card todavía no está en la lista. La lista suma páginas hasta mostrarla. */
+  reveal: { id: string; seq: number } | null;
 };
 
 export type SearchMapPublish = {
   results: SearchResult[];
+  /** Lo que se encuadra (la primera página); sin esto, todos los resultados. */
+  focus?: SearchResult[];
   near: LatLng | null;
   count: number;
   nearby?: NearbyCount | null;
@@ -58,6 +66,8 @@ export type SearchMapStore = {
   /** El mapa se movió a mano (el área visible) o volvió a encuadrarse / se buscó en la zona (null). */
   setViewport: (bounds: Bounds | null) => void;
   setLocating: (locating: boolean) => void;
+  /** Pedirle a la lista que muestre (y lleve a la vista) la card `id`. */
+  reveal: (id: string) => void;
 };
 
 const sameList = <T>(a: readonly T[], b: readonly T[]) => a.length === b.length && a.every((item, index) => item === b[index]);
@@ -70,6 +80,7 @@ const sameBase = (a: SearchMapState["base"], b: SearchMapState["base"]) => a ===
 
 export const INITIAL_SEARCH_MAP_STATE: SearchMapState = {
   places: [],
+  focus: [],
   results: [],
   near: null,
   count: 0,
@@ -80,6 +91,7 @@ export const INITIAL_SEARCH_MAP_STATE: SearchMapState = {
   viewport: null,
   base: null,
   locating: false,
+  reveal: null,
 };
 
 export function createSearchMapStore(): SearchMapStore {
@@ -106,6 +118,9 @@ export function createSearchMapStore(): SearchMapStore {
       const previous = new Map(state.places.map((place) => [place.id, place]));
       const stable = stableMapPlaces(previous, mapPlaces(input.results));
       const places = sameList(stable, state.places) ? state.places : stable;
+      const focusIds = new Set((input.focus ?? input.results).map((result) => result.id));
+      const focused = places.filter((place) => place.id === place.cardId && focusIds.has(place.id));
+      const focus = sameList(focused, state.focus) ? state.focus : focused;
       const results = sameList(input.results, state.results) ? state.results : input.results;
       const near = sameLatLng(input.near, state.near) ? state.near : input.near;
       const nearby = sameNearby(input.nearby ?? null, state.nearby) ? state.nearby : (input.nearby ?? null);
@@ -116,10 +131,10 @@ export function createSearchMapStore(): SearchMapStore {
       const viewport = fresh ? null : state.viewport;
       fresh = false;
       if (
-        places === state.places && results === state.results && near === state.near && nearby === state.nearby && input.count === state.count &&
+        places === state.places && focus === state.focus && results === state.results && near === state.near && nearby === state.nearby && input.count === state.count &&
         !state.pending && fitKey === state.fitKey && zone === state.zone && base === state.base && viewport === state.viewport && !state.locating
       ) return;
-      set({ ...state, places, results, near, count: input.count, nearby, pending: false, fitKey, zone, base, viewport, locating: false });
+      set({ ...state, places, focus, results, near, count: input.count, nearby, pending: false, fitKey, zone, base, viewport, locating: false });
     },
     end: () => {
       if (!state.pending) set({ ...state, pending: true });
@@ -129,6 +144,9 @@ export function createSearchMapStore(): SearchMapStore {
     },
     setLocating: (locating) => {
       if (locating !== state.locating) set({ ...state, locating });
+    },
+    reveal: (id) => {
+      set({ ...state, reveal: { id, seq: (state.reveal?.seq ?? 0) + 1 } });
     },
   };
 }

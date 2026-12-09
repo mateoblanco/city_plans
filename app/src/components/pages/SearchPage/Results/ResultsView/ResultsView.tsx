@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { use, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import clsx from "clsx";
 import { SKIP_TARGETS } from "@/components/SkipLinks/utils/skip-targets";
 import type { LatLng, SearchResponse } from "@/server/search";
@@ -10,12 +10,13 @@ import ResultSections from "../ResultSections/ResultSections";
 import LoadMore from "../LoadMore/LoadMore";
 import EndOfResults from "../EndOfResults/EndOfResults";
 import styles from "./ResultsView.module.scss";
-import { visiblePage } from "../../utils/pagination";
+import { allPlaces, pagesToShow, visiblePage } from "../../utils/pagination";
 import type { NearbyCount } from "../../utils/results-count";
 import { EAGER_SEARCH_CARDS } from "../../utils/eager-images";
 import type { Bounds } from "@/lib/location";
 import type { ChipRef, SearchUrl } from "../../utils/search-href";
-import { usePublishSearchResults } from "../../utils/use-search-map";
+import { SearchMapContext, usePublishSearchResults } from "../../utils/use-search-map";
+import { cardId } from "../../utils/hover";
 import { useRefreshLocation } from "../../utils/use-location";
 import type { SearchSummary } from "../../utils/search-analytics";
 import { useTrackSearch } from "../../utils/use-track-search";
@@ -47,10 +48,43 @@ type Props = {
 
 /**
  * La lista de una búsqueda. La respuesta trae todos los resultados: el scroll infinito suma la página siguiente sin
- * volver a buscar, y el mapa muestra sólo las cards visibles. Al llegar al final, el aviso de que no hay más.
+ * volver a buscar. El mapa muestra todos (la lista y el mapa son dos formas de ver los mismos resultados) y encuadra la
+ * primera página. Al llegar al final, el aviso de que no hay más.
  * El mapa (en el layout: ExploreMapProvider) y el panel de mobile (ExploreSheet) están afuera: se vuelve a montar sólo
- * esta lista con cada búsqueda o filtro, y le publica al mapa lo visible.
+ * esta lista con cada búsqueda o filtro, y le publica al mapa sus resultados.
  */
+/**
+ * Desktop: click en un marcador cuya card todavía no se cargó (está detrás del scroll infinito). Suma las páginas
+ * necesarias y, ya dibujada, la lleva a la vista (como el click en un marcador de una card visible).
+ */
+const useRevealCard = (response: Parameters<typeof visiblePage>[0], pages: number, setPages: (pages: number) => void) => {
+  const store = use(SearchMapContext);
+  const reveal = useSyncExternalStore(store.subscribe, () => store.getState().reveal, () => null);
+  const pending = useRef<string | null>(null);
+  // Sólo los pedidos que llegan con esta lista montada (no uno viejo de otra búsqueda).
+  const [seen] = useState(() => store.getState().reveal?.seq ?? 0);
+  const latest = useRef({ response, pages });
+  useEffect(() => {
+    latest.current = { response, pages };
+  });
+  useEffect(() => {
+    if (!reveal || reveal.seq <= seen) return;
+    const needed = pagesToShow(latest.current.response, reveal.id, latest.current.pages);
+    if (needed === null) return;
+    pending.current = reveal.id;
+    if (needed > latest.current.pages) setPages(needed);
+  }, [reveal, seen, setPages]);
+  useEffect(() => {
+    const id = pending.current;
+    if (!id) return;
+    const card = document.getElementById(cardId(id));
+    if (!card) return;
+    pending.current = null;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    card.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+  });
+};
+
 const ResultsView = (props: Props) => {
   const [pages, setPages] = useState(1);
   const { results, sections, forYou, nearby = null, nearbyOnly = null } = props;
@@ -61,7 +95,10 @@ const ResultsView = (props: Props) => {
   }, [nearby, nearbyOnly, results.length]);
   const { state, neighborhoodChips } = props;
   const base = useMemo(() => ({ state, chips: neighborhoodChips ?? [] }), [state, neighborhoodChips]);
-  usePublishSearchResults(page.places, props.near, props.results.length, nearbyCount, { zone: props.zone ?? null, base });
+  const all = useMemo(() => allPlaces({ results, sections, forYou, nearby }), [results, sections, forYou, nearby]);
+  const first = useMemo(() => visiblePage({ results, sections, forYou, nearby }, 1).places, [results, sections, forYou, nearby]);
+  usePublishSearchResults(all, props.near, props.results.length, nearbyCount, { zone: props.zone ?? null, base, focus: first });
+  useRevealCard({ results, sections, forYou, nearby }, pages, setPages);
   // Cerca mío desde la cookie: si la persona se movió (y el permiso sigue), se actualiza en segundo plano.
   useRefreshLocation(props.near);
   useEffect(() => setResultPositions([...results, ...(nearby?.results ?? [])]), [results, nearby]);

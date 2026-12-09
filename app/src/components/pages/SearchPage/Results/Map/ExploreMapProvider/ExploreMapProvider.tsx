@@ -76,7 +76,7 @@ const ExploreMapProvider = (props: Props) => {
     if (mapVisible && !clientIsBot()) startMapsLoad();
   }, [mapVisible]);
 
-  // Mobile: si el lugar ya no está entre los visibles (otra búsqueda u otra página), no hay card. En /search y en la
+  // Mobile: si el lugar ya no está entre los resultados (otra búsqueda), no hay card. En /search y en la
   // home (sus lugares cercanos).
   const selected = mobile && selectedId ? state.results.find((place) => place.id === selectedId) : undefined;
   const selectedVisible = selected?.id ?? null;
@@ -103,10 +103,16 @@ const ExploreMapProvider = (props: Props) => {
         return;
       }
       hover.setHovered(id);
+      const card = document.getElementById(cardId(id));
+      // El mapa muestra todos los resultados: si la card todavía no se cargó, la lista suma páginas y la trae.
+      if (!card) {
+        store.reveal(id);
+        return;
+      }
       const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      document.getElementById(cardId(id))?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+      card.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
     },
-    [hover],
+    [hover, store],
   );
   const closeSelected = useCallback(() => setSelectedId(null), []);
   // La altura y la página actuales, para la analítica del cambio de altura (el callback es estable).

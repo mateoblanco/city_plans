@@ -24,7 +24,7 @@ export type ResultsPage = {
   nearby: VisibleSection | null;
   /** Quedan cards por sumar (en la lista o en "Más opciones"); si no, se llegó al final. */
   hasMore: boolean;
-  /** Todas las cards visibles, en orden: lo que muestra el mapa. */
+  /** Todas las cards visibles, en orden. La primera página es lo que encuadra el mapa (que muestra todas: allPlaces). */
   places: SearchResult[];
 };
 
@@ -60,6 +60,23 @@ export function visiblePage(response: Pick<SearchResponse, "results" | "sections
   // Un lugar puede estar en dos grupos (por proveedor de descuento): en el mapa, un solo punto.
   const places = [...new Map([...sections, ...(nearby ? [nearby] : [])].flatMap((section) => section.places).map((place): [string, SearchResult] => [place.id, place])).values()];
   return { forYou: null, list: null, sections, nearby, hasMore, places };
+}
+
+type PageInput = Parameters<typeof visiblePage>[0];
+
+/** Todos los lugares de la respuesta en el orden de la página, como si se hubieran visto todas: lo que muestra el mapa. */
+export const allPlaces = (response: PageInput): SearchResult[] => visiblePage(response, Infinity).places;
+
+/**
+ * Cuántas páginas hay que mostrar para que se vea la card `id` (el click en un marcador cuya card todavía no se cargó):
+ * nunca menos que las de ahora; null si no es de esta respuesta.
+ */
+export function pagesToShow(response: PageInput, id: string, current: number): number | null {
+  for (let pages = current; ; pages++) {
+    const page = visiblePage(response, pages);
+    if (page.places.some((place) => place.id === id)) return pages;
+    if (!page.hasMore) return null;
+  }
 }
 
 /** "Ver todos" sólo si el grupo tiene más lugares de los que muestra. Sin número: la búsqueda filtrada puede dar otro. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SearchResponse, SearchResult } from "@/server/search";
-import { hasViewAll, mapPlaces, PAGE_SIZE, stableMapPlaces, visiblePage } from "../pagination";
+import { allPlaces, hasViewAll, mapPlaces, PAGE_SIZE, pagesToShow, stableMapPlaces, visiblePage } from "../pagination";
 
 const place = (id: string, branches: SearchResult["branches"] = []) => ({ id, name: id, lat: -34.9, lng: -56.16, iconCategory: null, branches }) as unknown as SearchResult;
 const places = (n: number, prefix = "p") => Array.from({ length: n }, (_, index) => place(`${prefix}${index}`));
@@ -141,5 +141,24 @@ describe("puntos estables por id", () => {
 
   it("los que ya no están no vuelven", () => {
     expect(stableMapPlaces(previous, mapPlaces([place("b")])).map((point) => point.id)).toEqual(["b"]);
+  });
+});
+
+describe("el mapa muestra todos", () => {
+  const results = places(30);
+  const nearby: SearchResponse["nearby"] = { title: "Cerca de Palermo", label: "Palermo", total: 2, results: places(2, "n") };
+
+  it("todos los lugares, con Cerca de al final, aunque la lista muestre 12", () => {
+    const all = allPlaces({ results, sections: null, forYou: null, nearby });
+    expect(ids(all)).toEqual([...ids(results), "n0", "n1"]);
+  });
+
+  it("cuántas páginas hacen falta para ver una card", () => {
+    const response = { results, sections: null, forYou: null, nearby };
+    expect(pagesToShow(response, "p3", 1)).toBe(1);
+    expect(pagesToShow(response, "p20", 1)).toBe(2);
+    expect(pagesToShow(response, "p20", 3)).toBe(3);
+    expect(pagesToShow(response, "n1", 1)).toBe(3);
+    expect(pagesToShow(response, "otro", 1)).toBeNull();
   });
 });

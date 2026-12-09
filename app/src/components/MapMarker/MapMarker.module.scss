@@ -140,3 +140,23 @@ $duration: 0.2s;
   -webkit-user-drag: none;
   width: 20px;
 }
+
+// El lugar como punto (/search: se pisa con uno mejor rankeado o el mapa está lejos). Su centro es el ancla, como el
+// punto del marcador activo, y el área para tocarlo es más grande que lo que se ve.
+.point {
+  background-color: var(--color-selected);
+  border: 2px solid var(--color-surface);
+  border-radius: 50%;
+  box-shadow: var(--shadow-marker);
+  box-sizing: border-box;
+  height: $dot-size;
+  margin-bottom: -$dot-size * 0.5;
+  position: relative;
+  width: $dot-size;
+
+  &::after {
+    content: '';
+    inset: -8px;
+    position: absolute;
+  }
+}

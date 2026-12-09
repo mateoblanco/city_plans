@@ -20,6 +20,8 @@ type Props = {
   category: IconCategory | null;
   /** Resaltado (hover sincronizado con la card en /search): más grande y con anillo. */
   active?: boolean;
+  /** /search: un punto chico en lugar del globo (se pisa con uno mejor rankeado o el mapa está lejos). Sin ícono. */
+  point?: boolean;
 };
 
 /**
@@ -28,16 +30,21 @@ type Props = {
  * tiene el alto del activo y AdvancedMarker ancla su borde de abajo: el punto sobresale la mitad (margen negativo), así
  * su centro es la posición; inactivo, el globo baja hasta que el borde de abajo del círculo queda ahí, como siempre.
  */
-const MapMarker = (props: Props) => (
-  <div className={styles.marker} data-active={props.active || undefined}>
-    <div className={styles.pin}>
-      <div className={styles.tail} />
-      <div className={styles.bubble}>
-        <MarkerIcon category={props.category} />
-      </div>
+const MapMarker = (props: Props) =>
+  props.point ? (
+    <div className={styles.marker}>
+      <div className={styles.point} />
     </div>
-    <div className={styles.dot} />
-  </div>
-);
+  ) : (
+    <div className={styles.marker} data-active={props.active || undefined}>
+      <div className={styles.pin}>
+        <div className={styles.tail} />
+        <div className={styles.bubble}>
+          <MarkerIcon category={props.category} />
+        </div>
+      </div>
+      <div className={styles.dot} />
+    </div>
+  );
 
 export default MapMarker;
