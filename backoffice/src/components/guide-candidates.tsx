@@ -9,14 +9,14 @@ import { neighborhoodDisplayName } from '@/data/neighborhood-names'
 import { label } from '@/data/tags'
 import { CANDIDATES_PAGE, sortCandidates, type CandidateOrder as Order } from '@/lib/guide-candidates'
 import { searchGuideCandidates } from '@/lib/guides-api'
-import type { GuideCandidate } from '@/types/guides'
+import type { CandidateSource, GuideCandidate } from '@/types/guides'
 
 const TAGS_SHOWN = 6
 const DESCRIPTION_MAX = 160
 
 const short = (text: string | null) => (!text ? null : text.length <= DESCRIPTION_MAX ? text : `${text.slice(0, DESCRIPTION_MAX - 1).replace(/\s+\S*$/, '')}…`)
 
-type State = { status: 'idle' } | { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; candidates: GuideCandidate[]; total: number; ideaCount: number; notices: string[]; scope: string }
+type State = { status: 'idle' } | { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; candidates: GuideCandidate[]; total: number; nameCount: number; ideaCount: number; notices: string[]; scope: string }
 
 /** Lo recomendado para una guía de barrio. */
 export const RECOMMENDED_NEIGHBORHOOD_PLACES = '15 a 20'
@@ -39,10 +39,19 @@ type Props = {
   hideIdea?: boolean
 }
 
+/** El título de cada grupo en el orden por relevancia. */
+const SOURCE_TITLE: Record<CandidateSource, (scope: string) => string> = {
+  name: () => 'Por nombre (de cualquier barrio y tipo)',
+  idea: (scope) => `Por la idea, en ${scope}`,
+  rest: (scope) => `Otros en ${scope} que no coinciden tanto con la idea, por popularidad`,
+}
+
 /**
- * "Buscar candidatos": la idea pasa por la búsqueda de la app con el barrio (o toda la ciudad) y el grupo de la guía.
- * Todos los lugares que encuentra, de a 30, con logo, tipo, tags, descripción y por qué aparecieron; "Agregar" lo suma al
- * final de la guía. Se pueden ordenar por popularidad y esconder los que ya están en la guía.
+ * "Buscar lugares", el único buscador del editor: el texto puede ser una idea o un nombre. Arriba, los publicados cuyo
+ * nombre tiene todas las palabras (de cualquier barrio); después, lo que trae la búsqueda de la app con el barrio (o toda
+ * la ciudad) y el grupo de la guía; al final, los demás de ese barrio y grupo. De a 30, con logo, tipo, tags, descripción
+ * y por qué aparecieron; "Agregar" lo suma al final de la guía. Se pueden ordenar por popularidad y esconder los que ya
+ * están en la guía.
  */
 export function GuideCandidates({ idea, onIdea, neighborhoodId, group, added, onAdd, onAddMany, searchRequest, hideIdea }: Props) {
   const [state, setState] = useState<State>({ status: 'idle' })
@@ -63,8 +72,8 @@ export function GuideCandidates({ idea, onIdea, neighborhoodId, group, added, on
     setShownCount(CANDIDATES_PAGE)
     setSelected(new Set())
     try {
-      const { candidates, total, ideaCount, notices } = await searchGuideCandidates(text.trim(), neighborhoodId, group, current.signal)
-      if (!current.signal.aborted) setState({ status: 'ready', candidates, total, ideaCount, notices, scope })
+      const { candidates, total, nameCount, ideaCount, notices } = await searchGuideCandidates(text.trim(), neighborhoodId, group, current.signal)
+      if (!current.signal.aborted) setState({ status: 'ready', candidates, total, nameCount, ideaCount, notices, scope })
     } catch (error) {
       if (!current.signal.aborted) setState({ status: 'error', message: error instanceof Error ? error.message : 'No se pudo buscar.' })
     }
@@ -89,8 +98,13 @@ export function GuideCandidates({ idea, onIdea, neighborhoodId, group, added, on
   const visible = useMemo(() => (all ? sortCandidates(all, order).filter((candidate) => !hideAdded || !added.has(candidate.id)) : []), [all, order, hideAdded, added])
   const hiddenAdded = all ? all.filter((candidate) => added.has(candidate.id)).length : 0
   const page = visible.slice(0, shownCount)
-  // En el orden por relevancia, los de la idea van primero: una línea separa los demás del barrio y el tipo.
-  const firstOther = order === 'relevance' ? page.findIndex((candidate) => !candidate.fromIdea) : -1
+  // En el orden por relevancia van por grupo (nombre, idea, el resto): un título al empezar cada uno, si hay más de uno.
+  const groups = new Set(all?.map((candidate) => candidate.source))
+  const groupTitle = (index: number) => {
+    if (order !== 'relevance' || groups.size < 2 || state.status !== 'ready') return null
+    const source = page[index].source
+    return index === 0 || page[index - 1].source !== source ? SOURCE_TITLE[source](state.scope) : null
+  }
   // Los elegidos que todavía no están en la guía, en el orden en que se muestran.
   const toAdd = visible.filter((candidate) => selected.has(candidate.id) && !added.has(candidate.id))
   const selectable = page.filter((candidate) => !added.has(candidate.id))
@@ -120,13 +134,13 @@ export function GuideCandidates({ idea, onIdea, neighborhoodId, group, added, on
   return (
     <section aria-labelledby="guide-candidates-title" className="grid gap-4 rounded-xl border bg-background p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h4 id="guide-candidates-title" className="font-semibold">Buscar candidatos</h4>
-        <span className="text-xs text-muted-foreground">Primero lo que encuentra la búsqueda de la app; después, todos los demás en {scope} del grupo de la guía.</span>
+        <h4 id="guide-candidates-title" className="font-semibold">Buscar lugares</h4>
+        <span className="text-xs text-muted-foreground">Una idea o un nombre. Primero los que se llaman así; después, lo que encuentra la búsqueda de la app y todos los demás en {scope} del grupo de la guía.</span>
       </div>
       <form className={hideIdea ? 'hidden' : 'flex flex-wrap gap-2'} onSubmit={submit}>
         <label className="min-w-64 flex-1">
-          <span className="sr-only">Idea</span>
-          <Input value={idea} onChange={(event) => onIdea(event.target.value)} placeholder="Idea: cafés tranquilos para trabajar" maxLength={200} />
+          <span className="sr-only">Idea o nombre</span>
+          <Input value={idea} onChange={(event) => onIdea(event.target.value)} placeholder="Idea o nombre: cafés tranquilos para trabajar, Facal" maxLength={200} />
         </label>
         <Button type="submit" disabled={idea.trim().length < 2 || state.status === 'loading'}>
           <Search aria-hidden="true" />
@@ -142,7 +156,9 @@ export function GuideCandidates({ idea, onIdea, neighborhoodId, group, added, on
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
           <p className="font-medium" aria-live="polite">
             {state.total === 1 ? '1 lugar' : `${state.total} lugares`}
-            <span className="font-normal text-muted-foreground"> · {state.ideaCount} por la idea</span>
+            <span className="font-normal text-muted-foreground">
+              {state.nameCount > 0 ? ` · ${state.nameCount} por nombre` : ''} · {state.ideaCount} por la idea
+            </span>
           </p>
           <label className="inline-flex items-center gap-1.5">
             <input type="checkbox" className="size-4 accent-primary" checked={hideAdded} onChange={(event) => setHideAdded(event.target.checked)} />
@@ -180,9 +196,9 @@ export function GuideCandidates({ idea, onIdea, neighborhoodId, group, added, on
             const inGuide = added.has(candidate.id)
             return (
               <Fragment key={candidate.id}>
-              {index === firstOther && (
+              {groupTitle(index) && (
                 <li role="presentation" className="pt-2 text-xs font-medium text-muted-foreground md:col-span-2">
-                  Otros en {state.scope} que no coinciden tanto con la idea, por popularidad
+                  {groupTitle(index)}
                 </li>
               )}
               <li className={`flex gap-3 rounded-lg border p-3 ${inGuide ? 'bg-muted/50' : ''}`}>

@@ -221,3 +221,17 @@ describe('candidatos: todos los del barrio y el tipo', () => {
     expect((await store.groupPlaces(null, 'eat')).map((place) => place.name)).toEqual(['Sauco', 'Escaramuza', 'Lejos'])
   })
 })
+
+describe('candidatos: por nombre', () => {
+  it('publicados con todas las palabras, sin tildes ni mayúsculas; los que empiezan así primero y con tope', async () => {
+    await pg.exec(`
+      create function f_unaccent(text) returns text language sql immutable as $$ select translate($1, 'áéíóúÁÉÍÓÚ', 'aeiouAEIOU') $$;
+      update places set name = 'Café Escaramuza', prominence = 0.9 where name = 'Escaramuza';
+      update places set name = 'Escaramuza Bar', prominence = 0.1 where name = 'Culto';
+      update places set name = 'Escaramuza Vieja', status = 'draft' where name = 'Necio';`)
+    expect((await store.placesByName('escaramuza', 8)).map((place) => place.name)).toEqual(['Escaramuza Bar', 'Café Escaramuza'])
+    expect((await store.placesByName('CAFE escaramuza', 8)).map((place) => place.name)).toEqual(['Café Escaramuza'])
+    expect(await store.placesByName('escaramuza', 1)).toHaveLength(1)
+    expect(await store.placesByName('   ', 8)).toEqual([])
+  })
+})

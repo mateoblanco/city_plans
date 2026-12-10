@@ -102,6 +102,8 @@ export type GuideIntrosResponse = { intros: GuideIntro[] }
 export type GuidePreviewUrlResponse = { url: string }
 
 /** Un candidato de "Buscar lugares": lo de /api/search de la app más tags y descripción de la base. */
+export type CandidateSource = 'name' | 'idea' | 'rest'
+
 export type GuideCandidate = {
   id: string
   name: string
@@ -117,15 +119,20 @@ export type GuideCandidate = {
   description: string | null
   /** Popularidad (0 a 1) de la base, para ordenar por popularidad. */
   prominence: number | null
-  /** true: lo trajo la búsqueda por la idea; false: es otro del barrio y el tipo que la búsqueda dejó afuera. */
-  fromIdea: boolean
+  /**
+   * Por qué está: `name`, su nombre tiene todas las palabras escritas (de cualquier barrio y tipo); `idea`, lo trajo la
+   * búsqueda de la app; `rest`, es otro del barrio y el tipo que la búsqueda dejó afuera.
+   */
+  source: CandidateSource
 }
 
 export type GuideCandidatesResponse = {
   candidates: GuideCandidate[]
   /** Todos los candidatos: los de la idea y los demás del barrio y el tipo. */
   total: number
-  /** Cuántos trajo la búsqueda por la idea (van primero). */
+  /** Cuántos coinciden con el nombre (van primero). */
+  nameCount: number
+  /** Cuántos trajo la búsqueda por la idea (van después de los del nombre). */
   ideaCount: number
   /** Avisos de la búsqueda (lo que relajó). */
   notices: string[]

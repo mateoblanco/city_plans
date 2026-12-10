@@ -27,7 +27,7 @@ export type PlacesReader = {
 }
 
 /** % y _ de LIKE, escapados: la búsqueda por nombre es literal. */
-const likeLiteral = (value: string) => value.replace(/[\\%_]/g, (char) => `\\${char}`)
+export const likeLiteral = (value: string) => value.replace(/[\\%_]/g, (char) => `\\${char}`)
 
 /** Las palabras de la búsqueda por nombre, sin repetir. */
 export const queryWords = (q: string | undefined) => [...new Set((q ?? '').trim().toLowerCase().split(/\s+/).filter(Boolean))]

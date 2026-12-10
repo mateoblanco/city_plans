@@ -5,6 +5,7 @@ import type { GuideDetail, GuideInput, GuideIntro, GuidePlaceDetail, GuideSummar
 import { INTENTS } from '../../../shared/intents.ts'
 import type { GuideGroup } from '../../src/data/guides.ts'
 import type { GuideCandidate } from '../../src/types/guides.ts'
+import { likeLiteral, queryWords } from '../places/list.ts'
 import { logoUrl } from '../providers/logo-storage.ts'
 import { intentMatchSql, type CandidateExtra } from './candidates.ts'
 import type { PlacePromptRow } from './prompts.ts'
@@ -46,7 +47,9 @@ export type GuidesStore = {
   /** Tags y descripción para los candidatos de la búsqueda. */
   candidateExtras(ids: string[]): Promise<CandidateExtra[]>
   /** Todos los publicados del barrio (null: la ciudad) que son del grupo (el match de su intención), por popularidad. */
-  groupPlaces(neighborhoodId: string | null, group: GuideGroup): Promise<Omit<GuideCandidate, 'fromIdea'>[]>
+  groupPlaces(neighborhoodId: string | null, group: GuideGroup): Promise<Omit<GuideCandidate, 'source'>[]>
+  /** Publicados cuyo nombre tiene todas las palabras (sin tildes ni mayúsculas): los que empiezan así primero, después por popularidad. */
+  placesByName(text: string, limit: number): Promise<Omit<GuideCandidate, 'source'>[]>
   /** Para la intro de un barrio (id) o de la ciudad (null): sus guías publicadas y los tipos y tags de sus lugares publicados. */
   areaData(neighborhoodId: string | null): Promise<AreaData>
   /**
@@ -133,6 +136,14 @@ function isSlugUnique(error: unknown): boolean {
   const { code, constraint, message } = error as { code?: string; constraint?: string; message?: string }
   return code === '23505' && (constraint === 'guides_city_slug_unique' || /guides_city_slug_unique/.test(message ?? ''))
 }
+
+/** Las columnas de un candidato que sale de la base (sin pasar por la búsqueda de la app). */
+const CANDIDATE_COLUMNS = `id::text as id, name, neighborhood_id as neighborhood, categories, icon_category as "iconCategory",
+  logo_key as "logoKey", logo_bg_color as "logoBgColor", tags, description_es as description, prominence::float8 as prominence`
+
+type CandidateRow = Omit<GuideCandidate, 'source' | 'logoUrl' | 'reasons'> & { logoKey: string | null }
+
+const candidateFromRow = ({ logoKey, ...row }: CandidateRow): Omit<GuideCandidate, 'source'> => ({ ...row, neighborhood: row.neighborhood ?? '', logoUrl: logoUrl(logoKey), reasons: [] })
 
 export function sqlGuidesStore(db: SqlRunner): GuidesStore {
   return {
@@ -238,14 +249,27 @@ export function sqlGuidesStore(db: SqlRunner): GuidesStore {
     async groupPlaces(neighborhoodId, group) {
       const match = intentMatchSql(INTENTS[group].match, 2)
       const rows = (await db.query(
-        `select id::text as id, name, neighborhood_id as neighborhood, categories, icon_category as "iconCategory",
-           logo_key as "logoKey", logo_bg_color as "logoBgColor", tags, description_es as description, prominence::float8 as prominence
-         from places
+        `select ${CANDIDATE_COLUMNS} from places
          where status = 'published' and ($1::text is null or neighborhood_id = $1) and ${match.sql}
          order by prominence desc nulls last, name`,
         [neighborhoodId, ...match.params],
-      )) as (Omit<GuideCandidate, 'fromIdea' | 'logoUrl' | 'reasons'> & { logoKey: string | null })[]
-      return rows.map(({ logoKey, ...row }) => ({ ...row, neighborhood: row.neighborhood ?? '', logoUrl: logoUrl(logoKey), reasons: [] }))
+      )) as CandidateRow[]
+      return rows.map(candidateFromRow)
+    },
+
+    async placesByName(text, limit) {
+      const words = queryWords(text)
+      if (words.length === 0) return []
+      // f_unaccent(lower(name)): así Postgres usa places_name_trgm_idx (como la lista de Lugares).
+      const conditions = words.map((_, index) => `f_unaccent(lower(name)) like '%' || f_unaccent(lower($${index + 3})) || '%'`)
+      const rows = (await db.query(
+        `select ${CANDIDATE_COLUMNS} from places
+         where status = 'published' and ${conditions.join(' and ')}
+         order by case when f_unaccent(lower(name)) like f_unaccent(lower($1)) || '%' then 0 else 1 end, prominence desc nulls last, name
+         limit $2`,
+        [likeLiteral(text.trim()), limit, ...words.map(likeLiteral)],
+      )) as CandidateRow[]
+      return rows.map(candidateFromRow)
     },
 
     async areaData(neighborhoodId) {

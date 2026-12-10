@@ -1,4 +1,4 @@
-import { listSavedPlaces, parseApiResponse } from '@/lib/places-api'
+import { parseApiResponse } from '@/lib/places-api'
 import type { GuideCity, GuideGroup } from '@/data/guides'
 import type {
   GuideAiStatusResponse,
@@ -12,7 +12,6 @@ import type {
   GuideResponse,
   GuideSaveRequest,
 } from '@/types/guides'
-import type { PlaceListItem } from '@/types/places'
 
 const json = (body: unknown, method = 'POST') => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 
@@ -57,15 +56,6 @@ export async function listGuideIntros(signal?: AbortSignal): Promise<GuideIntros
 
 export async function saveGuideIntro(city: GuideCity, neighborhoodId: string | null, intro: string): Promise<GuideIntrosResponse> {
   return parseApiResponse<GuideIntrosResponse>(await fetch('/api/guides/intros', json({ city, neighborhoodId, intro }, 'PUT')))
-}
-
-/** El buscador del editor: lugares publicados por nombre (el mismo GET /api/places de Lugares). */
-export const PLACE_SEARCH_PAGE_SIZE = 30
-
-/** Lugares publicados por nombre (cada palabra por separado), los que empiezan con lo escrito primero y después por popularidad. */
-export async function searchPublishedPlaces(q: string, page: number, signal?: AbortSignal): Promise<{ places: PlaceListItem[]; hasMore: boolean }> {
-  const { places, total } = await listSavedPlaces({ q, status: 'published', sort: 'prominence', page, pageSize: PLACE_SEARCH_PAGE_SIZE }, signal)
-  return { places, hasMore: page * PLACE_SEARCH_PAGE_SIZE < total }
 }
 
 /** Candidatos para la guía desde una idea (la búsqueda de la app, con el barrio y el grupo de la guía). */

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AlertCircle, ArrowLeft, ExternalLink, Plus, RotateCcw, Search, Trash2, X } from 'lucide-react'
+import { AlertCircle, ArrowLeft, ExternalLink, RotateCcw, Search, Trash2, X } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -9,7 +9,7 @@ import { MIN_GUIDE_PLACES, MIN_NEIGHBORHOOD_GUIDES, publishIssues, SEO_DESCRIPTI
 import { DEFAULT_GUIDE_COLOR, GUIDE_COLOR_FAMILIES, guideColorLabel, type GuideColor } from '@/data/guide-colors'
 import { NEIGHBORHOOD_NAMES, neighborhoodDisplayName } from '@/data/neighborhood-names'
 import { formatGuideDate, GROUP_OPTIONS, STATUS_LABELS } from '@/lib/guide-labels'
-import { formatAiCost, getGuide, getGuideNeighborhoodCounts, guidePreviewUrl, listGuides, saveGuide, searchPublishedPlaces, setGuidePublished } from '@/lib/guides-api'
+import { formatAiCost, getGuide, getGuideNeighborhoodCounts, guidePreviewUrl, listGuides, saveGuide, setGuidePublished } from '@/lib/guides-api'
 import { pickGuideColor } from '@/lib/guide-color-pick'
 import { targetSearch } from '@/data/guide-search'
 import { AiButton, AiCreditNotice, GenerateAll } from '@/components/guide-ai'
@@ -17,7 +17,6 @@ import { useGuideAi, type GuideAi } from '@/hooks/use-guide-ai'
 import { GuideCandidates, type CandidateSearchRequest } from '@/components/guide-candidates'
 import { GuideDeleteDialog } from '@/components/guide-delete-dialog'
 import type { GuideCandidate, GuideDetail, GuideGeneratedValue, GuideGenerateDraft, GuideInput, GuideNeighborhoodCountsResponse, GuidePlaceDetail } from '@/types/guides'
-import type { PlaceListItem } from '@/types/places'
 
 type Form = Omit<GuideInput, 'places'> & { places: GuidePlaceDetail[] }
 
@@ -252,9 +251,7 @@ export function GuideEditor({ guideId, onBack, onCreated }: Props) {
     if (idea.trim().length >= 2) setSearchRequest((current) => ({ idea, n: (current?.n ?? 0) + 1 }))
   }
 
-  const addPlace = (place: PlaceListItem) =>
-    set('places', [...form.places, { placeId: place.id, text: '', name: place.name, slug: '', neighborhoodId: place.neighborhoodId, status: place.status }])
-  /** Un candidato de la búsqueda (todos publicados) al final de la guía, como agregarlo por nombre. */
+  /** Un lugar de "Buscar lugares" (todos publicados) al final de la guía. */
   const addCandidate = (candidate: GuideCandidate) =>
     set('places', [...form.places, { placeId: candidate.id, text: '', name: candidate.name, slug: '', neighborhoodId: candidate.neighborhood, status: 'published' }])
   const addCandidates = (candidates: GuideCandidate[]) => {
@@ -456,7 +453,6 @@ export function GuideEditor({ guideId, onBack, onCreated }: Props) {
 
       <PlacesSection
         places={form.places}
-        onAdd={addPlace}
         onRemove={removePlace}
         onText={setPlaceText}
         ai={ai}
@@ -556,7 +552,6 @@ function BackButton({ onBack }: { onBack: () => void }) {
 
 type PlacesSectionProps = {
   places: GuidePlaceDetail[]
-  onAdd: (place: PlaceListItem) => void
   onRemove: (placeId: string) => void
   onText: (placeId: string, text: string) => void
   ai: GuideAi
@@ -566,46 +561,9 @@ type PlacesSectionProps = {
   onGenerateEmpty: () => void
 }
 
-/** Los lugares, numerados en el orden en que se agregaron; sacar uno renumera. Arriba, el buscador de publicados. */
-function PlacesSection({ places, onAdd, onRemove, onText, ai, locked, onGenerate, onGenerateEmpty }: PlacesSectionProps) {
+/** Los lugares, numerados en el orden en que se agregaron; sacar uno renumera. Se agregan desde "Buscar lugares". */
+function PlacesSection({ places, onRemove, onText, ai, locked, onGenerate, onGenerateEmpty }: PlacesSectionProps) {
   const empty = places.filter((place) => !place.text.trim()).length
-  const [query, setQuery] = useState('')
-  const [results, setResults] = useState<{ status: 'idle' } | { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; places: PlaceListItem[]; page: number; hasMore: boolean; loadingMore: boolean }>({ status: 'idle' })
-  const added = new Set(places.map((place) => place.placeId))
-
-  const q = query.trim()
-  // Con menos de 2 letras no se busca y no se muestra nada (sin setState en el efecto).
-  const shown = q.length < 2 ? ({ status: 'idle' } as const) : results
-
-  useEffect(() => {
-    if (q.length < 2) return
-    const controller = new AbortController()
-    const timer = window.setTimeout(() => {
-      setResults({ status: 'loading' })
-      searchPublishedPlaces(q, 1, controller.signal)
-        .then((found) => setResults({ status: 'ready', places: found.places, page: 1, hasMore: found.hasMore, loadingMore: false }))
-        .catch((error: unknown) => {
-          if (!controller.signal.aborted) setResults({ status: 'error', message: errorMessage(error, 'No se pudo buscar.') })
-        })
-    }, 250)
-    return () => {
-      window.clearTimeout(timer)
-      controller.abort()
-    }
-  }, [q])
-
-  async function showMore() {
-    if (results.status !== 'ready' || results.loadingMore) return
-    const current = results
-    setResults({ ...current, loadingMore: true })
-    try {
-      const found = await searchPublishedPlaces(q, current.page + 1)
-      const seen = new Set(current.places.map((place) => place.id))
-      setResults({ status: 'ready', places: [...current.places, ...found.places.filter((place) => !seen.has(place.id))], page: current.page + 1, hasMore: found.hasMore, loadingMore: false })
-    } catch (error) {
-      setResults({ status: 'error', message: errorMessage(error, 'No se pudo buscar.') })
-    }
-  }
 
   return (
     <section aria-labelledby="guide-places-title" className="grid gap-4 rounded-xl border bg-background p-5">
@@ -620,40 +578,8 @@ function PlacesSection({ places, onAdd, onRemove, onText, ai, locked, onGenerate
         </div>
       )}
 
-      <div className="grid gap-2">
-        <label className="relative">
-          <span className="sr-only">Buscar lugares publicados por nombre</span>
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <Input className="pl-8" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar lugares publicados por nombre" />
-        </label>
-        {shown.status === 'loading' && <p className="text-sm text-muted-foreground" aria-live="polite">Buscando…</p>}
-        {shown.status === 'error' && <p className="text-sm text-destructive" role="alert">{shown.message}</p>}
-        {shown.status === 'ready' && shown.places.length === 0 && <p className="text-sm text-muted-foreground">Ningún lugar publicado con ese nombre.</p>}
-        {shown.status === 'ready' && shown.places.length > 0 && (
-          <ul aria-label="Resultados" className="divide-y rounded-lg border">
-            {shown.places.map((place) => (
-              <li key={place.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-                <span>
-                  <span className="font-medium">{place.name}</span>
-                  <span className="text-muted-foreground"> · {neighborhoodDisplayName(place.neighborhoodId) ?? place.neighborhoodId}</span>
-                </span>
-                <Button type="button" size="sm" variant="outline" disabled={added.has(place.id)} onClick={() => onAdd(place)} aria-label={added.has(place.id) ? `${place.name} ya está agregado` : `Agregar ${place.name}`}>
-                  <Plus aria-hidden="true" />
-                  {added.has(place.id) ? 'Agregado' : 'Agregar'}
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {shown.status === 'ready' && shown.hasMore && (
-          <Button type="button" variant="outline" size="sm" className="justify-self-start" disabled={shown.loadingMore} onClick={() => void showMore()}>
-            {shown.loadingMore ? 'Cargando…' : 'Mostrar más'}
-          </Button>
-        )}
-      </div>
-
       {places.length === 0 ? (
-        <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">Todavía no hay lugares. Buscalos arriba y agregalos en el orden en que van.</p>
+        <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">Todavía no hay lugares. Buscalos en "Buscar lugares" y agregalos en el orden en que van.</p>
       ) : (
         <ol className="grid gap-3" aria-label="Lugares de la guía">
           {places.map((place, index) => (

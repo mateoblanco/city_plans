@@ -144,7 +144,8 @@ describe('GuidesPage › editor', () => {
     stubApi((url, init) => {
       if (url === '/api/guides?' || url === '/api/guides') return json({ guides: [summary({})], neighborhoods: [] })
       if (url === '/api/guides/g1' && (!init || init.method === undefined)) return json({ guide: saved })
-      if (url.startsWith('/api/places?')) return json({ places: [{ id: place(4).placeId, name: 'Lugar 4', neighborhoodId: 'CORDON', status: 'published' }], total: 1, counts: { all: 1, published: 1, review: 0 } })
+      if (url === '/api/guides/candidates')
+        return json({ candidates: [{ id: place(4).placeId, name: 'Lugar 4', neighborhood: 'CORDON', categories: ['cafe'], iconCategory: null, logoUrl: null, logoBgColor: null, reasons: [], tags: [], description: null, prominence: null, source: 'name' }], total: 1, nameCount: 1, ideaCount: 0, notices: [] })
       if (url === '/api/guides/g1' && init?.method === 'PUT') {
         const body = JSON.parse(String(init.body))
         saved = { ...saved, ...body.guide, places: body.guide.places.map((entry: { placeId: string; text: string }, index: number) => ({ ...place(index + 1), ...entry })) }
@@ -159,11 +160,12 @@ describe('GuidesPage › editor', () => {
     expect(screen.getByRole('button', { name: 'Publicar' })).toBeDisabled()
     expect(screen.getByText(/Hacen falta al menos 4 lugares publicados \(hay 3\)/)).toBeInTheDocument()
 
-    await userEvent.type(screen.getByPlaceholderText('Buscar lugares publicados por nombre'), 'Lug')
-    await userEvent.click(await screen.findByRole('button', { name: 'Agregar Lugar 4' }))
+    await userEvent.type(screen.getByPlaceholderText(/Idea o nombre/), 'Lug')
+    await userEvent.click(screen.getByRole('button', { name: 'Buscar lugares' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Agregar Lugar 4 a la guía' }))
     expect(within(list).getAllByRole('listitem').map((item) => item.textContent?.slice(0, 1))).toEqual(['1', '2', '3', '4'])
     await userEvent.type(screen.getByLabelText('Texto de Lugar 4'), 'Por qué')
-    expect(screen.getByRole('button', { name: 'Lugar 4 ya está agregado' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Agregar Lugar 4 a la guía' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Publicar' })).toBeEnabled()
 
     await userEvent.click(screen.getByRole('button', { name: 'Sacar Lugar 1' }))
