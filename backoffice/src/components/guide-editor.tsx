@@ -10,11 +10,11 @@ import { DEFAULT_GUIDE_COLOR, GUIDE_COLOR_FAMILIES, guideColorLabel, type GuideC
 import { NEIGHBORHOOD_NAMES, neighborhoodDisplayName } from '@/data/neighborhood-names'
 import { formatGuideDate, GROUP_OPTIONS, STATUS_LABELS } from '@/lib/guide-labels'
 import { formatAiCost, getGuide, getGuideNeighborhoodCounts, guidePreviewUrl, saveGuide, searchPublishedPlaces, setGuidePublished } from '@/lib/guides-api'
-import { AiButton, AiCreditNotice } from '@/components/guide-ai'
+import { AiButton, AiCreditNotice, GenerateAll } from '@/components/guide-ai'
 import { useGuideAi, type GuideAi } from '@/hooks/use-guide-ai'
 import { GuideCandidates } from '@/components/guide-candidates'
 import { GuideDeleteDialog } from '@/components/guide-delete-dialog'
-import type { GuideCandidate, GuideDetail, GuideGenerateDraft, GuideInput, GuideNeighborhoodCountsResponse, GuidePlaceDetail } from '@/types/guides'
+import type { GuideCandidate, GuideDetail, GuideGeneratedValue, GuideGenerateDraft, GuideInput, GuideNeighborhoodCountsResponse, GuidePlaceDetail } from '@/types/guides'
 import type { PlaceListItem } from '@/types/places'
 
 type Form = Omit<GuideInput, 'places'> & { places: GuidePlaceDetail[] }
@@ -144,19 +144,41 @@ export function GuideEditor({ guideId, onBack, onCreated }: Props) {
     setForm((current) => ({ ...current, title, ...(slugLocked || slugTouched ? {} : { slug: slugify(title) }) }))
   }
 
-  const generate = (key: string, request: Parameters<GuideAi['run']>[1]) =>
-    ai.run(key, { guideId: id, ...request }, (value) => {
-      setNotice(null)
-      if (value.kind === 'title') setTitle(value.title)
-      else if (value.kind === 'seo') setForm((current) => ({ ...current, seoTitle: value.seoTitle, seoDescription: value.seoDescription }))
-      else if (value.kind === 'intro') setForm((current) => ({ ...current, intro: value.intro }))
-      else if (value.kind === 'place') setForm((current) => ({ ...current, places: current.places.map((place) => (place.placeId === value.placeId ? { ...place, text: value.text } : place)) }))
-      else if (value.kind === 'places-empty') {
-        const texts = new Map(value.texts.map((item) => [item.placeId, item.text]))
-        // Sólo los que siguen vacíos: si mientras tanto escribiste uno, no se pisa.
-        setForm((current) => ({ ...current, places: current.places.map((place) => (!place.text.trim() && texts.has(place.placeId) ? { ...place, text: texts.get(place.placeId)! } : place)) }))
-      }
-    })
+  /** Lo generado, al formulario (como borrador: nunca se guarda solo). */
+  const applyValue = (value: GuideGeneratedValue) => {
+    setNotice(null)
+    if (value.kind === 'title') setTitle(value.title)
+    else if (value.kind === 'seo') setForm((current) => ({ ...current, seoTitle: value.seoTitle, seoDescription: value.seoDescription }))
+    else if (value.kind === 'intro') setForm((current) => ({ ...current, intro: value.intro }))
+    else if (value.kind === 'place') setForm((current) => ({ ...current, places: current.places.map((place) => (place.placeId === value.placeId ? { ...place, text: value.text } : place)) }))
+    else if (value.kind === 'places-empty') {
+      const texts = new Map(value.texts.map((item) => [item.placeId, item.text]))
+      // Sólo los que siguen vacíos: si mientras tanto escribiste uno, no se pisa.
+      setForm((current) => ({ ...current, places: current.places.map((place) => (!place.text.trim() && texts.has(place.placeId) ? { ...place, text: texts.get(place.placeId)! } : place)) }))
+    }
+  }
+
+  const generate = (key: string, request: Parameters<GuideAi['run']>[1]) => ai.run(key, { guideId: id, ...request }, applyValue)
+
+  // Mientras corre "Generar todo" no se edita, no se genera campo por campo ni se guarda: lo pisaría.
+  const locked = ai.runningAll
+  const hasText = Boolean(form.title || form.seoTitle || form.seoDescription || form.intro || form.places.some((place) => place.text.trim()))
+  const generateAll = () =>
+    void ai.runAll(id, draftOf(form, idea), form.places.map((place) => ({ placeId: place.placeId, name: place.name })), applyValue)
+
+  // Hay algo que se perdería al cerrar: una guía guardada con cambios, o una nueva con algo cargado.
+  const unsaved = saved ? dirty : form.places.length > 0 || Boolean(form.title || form.intro || form.seoTitle || form.seoDescription)
+  useEffect(() => {
+    if (!unsaved && !locked) return
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [unsaved, locked])
+  const back = () => {
+    if ((unsaved || locked) && !window.confirm('Hay cambios sin guardar. ¿Salir igual?')) return
+    ai.cancelAll()
+    onBack()
+  }
 
   async function persist(): Promise<GuideDetail> {
     const { guide } = await saveGuide(id, { guide: inputOf(form), keepDate, ...(!id && ai.pending > 0 ? { aiCostUsd: ai.pending } : {}) })
@@ -240,7 +262,7 @@ export function GuideEditor({ guideId, onBack, onCreated }: Props) {
   return (
     <div className="grid gap-6">
       <div className="flex flex-wrap items-center gap-3">
-        <BackButton onBack={onBack} />
+        <BackButton onBack={back} />
         <h3 className="text-xl font-semibold tracking-tight">{id ? form.title || 'Guía sin título' : 'Nueva guía'}</h3>
         {saved && (
           <span className={`rounded-md px-1.5 py-0.5 text-xs font-medium ${published ? 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200' : 'bg-muted text-muted-foreground'}`}>
@@ -251,13 +273,14 @@ export function GuideEditor({ guideId, onBack, onCreated }: Props) {
       </div>
 
       <AiCreditNotice ai={ai} />
+      <GenerateAll ai={ai} places={form.places.length} hasText={hasText} disabled={busy !== null} onStart={generateAll} />
 
       <section aria-label="Datos de la guía" className="grid gap-4 rounded-xl border bg-background p-5 sm:grid-cols-2">
         <div className={fieldClass}>
           <FieldHeader htmlFor="guide-title" label="Título">
-            <AiButton ai={ai} slotKey="title" hasValue={Boolean(form.title)} what="el título" disabled={noPlaces} onClick={() => void generate('title', { kind: 'title', draft })} />
+            <AiButton ai={ai} slotKey="title" hasValue={Boolean(form.title)} what="el título" disabled={noPlaces || locked} onClick={() => void generate('title', { kind: 'title', draft })} />
           </FieldHeader>
-          <Input id="guide-title" value={form.title} onChange={(event) => setTitle(event.target.value)} placeholder="Cafés donde nadie te apura" />
+          <Input id="guide-title" readOnly={locked} value={form.title} onChange={(event) => setTitle(event.target.value)} placeholder="Cafés donde nadie te apura" />
         </div>
         <label className={fieldClass}>
           Slug
@@ -298,23 +321,23 @@ export function GuideEditor({ guideId, onBack, onCreated }: Props) {
         <ColorPicker value={form.color} onChange={(color) => set('color', color)} />
         <div className={fieldClass}>
           <FieldHeader htmlFor="guide-seo-title" label="Título para Google">
-            <AiButton ai={ai} slotKey="seo" hasValue={Boolean(form.seoTitle || form.seoDescription)} what="el título y la descripción para Google" disabled={noPlaces} onClick={() => void generate('seo', { kind: 'seo', draft })} />
+            <AiButton ai={ai} slotKey="seo" hasValue={Boolean(form.seoTitle || form.seoDescription)} what="el título y la descripción para Google" disabled={noPlaces || locked} onClick={() => void generate('seo', { kind: 'seo', draft })} />
           </FieldHeader>
-          <Input id="guide-seo-title" value={form.seoTitle} onChange={(event) => set('seoTitle', event.target.value)} />
+          <Input id="guide-seo-title" readOnly={locked} value={form.seoTitle} onChange={(event) => set('seoTitle', event.target.value)} />
           <span className="text-xs font-normal text-muted-foreground">{form.seoTitle.length} caracteres (hasta ~60 se ve entero)</span>
         </div>
         <label className={fieldClass}>
           Descripción para Google
-          <Textarea rows={2} value={form.seoDescription} onChange={(event) => set('seoDescription', event.target.value)} />
+          <Textarea rows={2} readOnly={locked} value={form.seoDescription} onChange={(event) => set('seoDescription', event.target.value)} />
           <span className={`text-xs font-normal ${form.seoDescription.length > SEO_DESCRIPTION_MAX ? 'text-amber-700' : 'text-muted-foreground'}`}>
             {form.seoDescription.length} / {SEO_DESCRIPTION_MAX} caracteres
           </span>
         </label>
         <div className={`${fieldClass} sm:col-span-2`}>
           <FieldHeader htmlFor="guide-intro" label="Introducción">
-            <AiButton ai={ai} slotKey="intro" hasValue={Boolean(form.intro)} what="la introducción" disabled={noPlaces} onClick={() => void generate('intro', { kind: 'intro', draft })} />
+            <AiButton ai={ai} slotKey="intro" hasValue={Boolean(form.intro)} what="la introducción" disabled={noPlaces || locked} onClick={() => void generate('intro', { kind: 'intro', draft })} />
           </FieldHeader>
-          <Textarea id="guide-intro" rows={5} value={form.intro} onChange={(event) => set('intro', event.target.value)} />
+          <Textarea id="guide-intro" rows={5} readOnly={locked} value={form.intro} onChange={(event) => set('intro', event.target.value)} />
           <span className="text-xs font-normal text-muted-foreground">Separá los párrafos con una línea en blanco.</span>
         </div>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm sm:col-span-2">
@@ -335,6 +358,7 @@ export function GuideEditor({ guideId, onBack, onCreated }: Props) {
         onRemove={removePlace}
         onText={setPlaceText}
         ai={ai}
+        locked={locked}
         onGenerate={(placeId) => void generate(`place:${placeId}`, { kind: 'place', draft, placeId })}
         onGenerateEmpty={() => void generate('places-empty', { kind: 'places-empty', draft })}
       />
@@ -355,24 +379,24 @@ export function GuideEditor({ guideId, onBack, onCreated }: Props) {
           Sólo corrección, no cambiar la fecha de actualización
         </label>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" onClick={() => void run('save')} disabled={busy !== null || !form.slug || !dirty || (published && issues.length > 0)}>
+          <Button type="button" onClick={() => void run('save')} disabled={busy !== null || locked || !form.slug || !dirty || (published && issues.length > 0)}>
             {busy === 'save' ? 'Guardando…' : 'Guardar'}
           </Button>
           {published ? (
-            <Button type="button" variant="outline" onClick={() => void run('unpublish')} disabled={busy !== null}>
+            <Button type="button" variant="outline" onClick={() => void run('unpublish')} disabled={busy !== null || locked}>
               {busy === 'unpublish' ? 'Despublicando…' : 'Despublicar'}
             </Button>
           ) : (
-            <Button type="button" variant="outline" onClick={() => void run('publish')} disabled={busy !== null || issues.length > 0}>
+            <Button type="button" variant="outline" onClick={() => void run('publish')} disabled={busy !== null || locked || issues.length > 0}>
               {busy === 'publish' ? 'Publicando…' : 'Publicar'}
             </Button>
           )}
-          <Button type="button" variant="ghost" onClick={() => void run('preview')} disabled={busy !== null || !form.slug || slugProblems.length > 0}>
+          <Button type="button" variant="ghost" onClick={() => void run('preview')} disabled={busy !== null || locked || !form.slug || slugProblems.length > 0}>
             <ExternalLink aria-hidden="true" />
             {busy === 'preview' ? 'Abriendo…' : 'Vista previa'}
           </Button>
           {id && (
-            <Button type="button" variant="destructive" className="ml-auto" onClick={() => setConfirmDelete(true)} disabled={busy !== null || published}>
+            <Button type="button" variant="destructive" className="ml-auto" onClick={() => setConfirmDelete(true)} disabled={busy !== null || locked || published}>
               <Trash2 aria-hidden="true" />
               Eliminar guía
             </Button>
@@ -434,12 +458,14 @@ type PlacesSectionProps = {
   onRemove: (placeId: string) => void
   onText: (placeId: string, text: string) => void
   ai: GuideAi
+  /** "Generar todo" está corriendo: no se edita ni se saca nada. */
+  locked: boolean
   onGenerate: (placeId: string) => void
   onGenerateEmpty: () => void
 }
 
 /** Los lugares, numerados en el orden en que se agregaron; sacar uno renumera. Arriba, el buscador de publicados. */
-function PlacesSection({ places, onAdd, onRemove, onText, ai, onGenerate, onGenerateEmpty }: PlacesSectionProps) {
+function PlacesSection({ places, onAdd, onRemove, onText, ai, locked, onGenerate, onGenerateEmpty }: PlacesSectionProps) {
   const empty = places.filter((place) => !place.text.trim()).length
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<{ status: 'idle' } | { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; places: PlaceListItem[]; page: number; hasMore: boolean; loadingMore: boolean }>({ status: 'idle' })
@@ -487,7 +513,7 @@ function PlacesSection({ places, onAdd, onRemove, onText, ai, onGenerate, onGene
       </div>
       {places.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <AiButton ai={ai} slotKey="places-empty" hasValue={false} what={`los textos vacíos (${empty})`} disabled={empty === 0} onClick={onGenerateEmpty} />
+          <AiButton ai={ai} slotKey="places-empty" hasValue={false} what={`los textos vacíos (${empty})`} disabled={empty === 0 || locked} onClick={onGenerateEmpty} />
           <span className="text-xs text-muted-foreground">{empty === 0 ? 'Todos los lugares tienen texto.' : empty === 1 ? 'Genera el texto vacío; no toca los que ya escribiste.' : `Genera los ${empty} textos vacíos; no toca los que ya escribiste.`}</span>
         </div>
       )}
@@ -540,11 +566,11 @@ function PlacesSection({ places, onAdd, onRemove, onText, ai, onGenerate, onGene
                     <span className="ml-2 rounded-md bg-amber-50 px-1.5 py-0.5 text-xs text-amber-800 ring-1 ring-amber-200">No está publicado: la app lo saltea</span>
                   )}
                 </p>
-                <AiButton ai={ai} slotKey={`place:${place.placeId}`} hasValue={Boolean(place.text.trim())} what={`el texto de ${place.name}`} onClick={() => onGenerate(place.placeId)} />
+                <AiButton ai={ai} slotKey={`place:${place.placeId}`} hasValue={Boolean(place.text.trim())} what={`el texto de ${place.name}`} disabled={locked} onClick={() => onGenerate(place.placeId)} />
                 </div>
-                <Textarea rows={2} value={place.text} onChange={(event) => onText(place.placeId, event.target.value)} aria-label={`Texto de ${place.name}`} placeholder="2–3 líneas: por qué está en la guía." />
+                <Textarea rows={2} readOnly={locked} value={place.text} onChange={(event) => onText(place.placeId, event.target.value)} aria-label={`Texto de ${place.name}`} placeholder="2–3 líneas: por qué está en la guía." />
               </div>
-              <Button type="button" variant="ghost" size="sm" onClick={() => onRemove(place.placeId)} aria-label={`Sacar ${place.name}`}>
+              <Button type="button" variant="ghost" size="sm" disabled={locked} onClick={() => onRemove(place.placeId)} aria-label={`Sacar ${place.name}`}>
                 <X aria-hidden="true" />
                 Sacar
               </Button>

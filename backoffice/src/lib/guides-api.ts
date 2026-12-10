@@ -89,8 +89,8 @@ export class GuideGenerateError extends Error {
 }
 
 /** Genera un texto (borrador: nunca se guarda solo). Un error trae el código, el link de crédito y el costo pagado. */
-export async function generateGuideText(request: GuideGenerateRequest): Promise<GuideGenerateResponse> {
-  const response = await fetch('/api/guides/generate', json(request))
+export async function generateGuideText(request: GuideGenerateRequest, signal?: AbortSignal): Promise<GuideGenerateResponse> {
+  const response = await fetch('/api/guides/generate', { ...json(request), signal })
   const payload = (await response.json().catch(() => null)) as (GuideGenerateResponse & { error?: { code: string; message: string }; creditUrl?: string }) | null
   if (!response.ok || !payload) {
     throw new GuideGenerateError(payload?.error?.code ?? 'UNKNOWN_ERROR', payload?.error?.message ?? 'No se pudo generar.', {

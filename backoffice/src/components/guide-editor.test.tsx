@@ -239,3 +239,110 @@ describe('GuideEditor › textos con IA', () => {
     expect(screen.getByRole('button', { name: 'Regenerar el título con IA' })).toBeDisabled()
   })
 })
+
+describe('GuideEditor › Generar todo', () => {
+  const full = () => detail({ title: 'Título viejo', intro: 'Intro vieja.', seoTitle: 'SEO viejo', places: [1, 2, 3, 4].map((n) => ({ ...place(n), text: `Viejo ${n}.` })) })
+  type Body = { kind: string; placeId?: string; draft: { title: string; intro: string; places: { placeId: string; text: string }[] } }
+  const bodies = (fetch: ReturnType<typeof stub>) =>
+    fetch.mock.calls.filter(([url]) => String(url) === '/api/guides/generate').map(([, init]) => JSON.parse(String((init as RequestInit).body)) as Body)
+
+  /** Responde cada pedido como lo haría el servidor; `fail`: los lugares que fallan. */
+  const generator = (fail: number[] = []) => (_url: string, init?: RequestInit) => {
+    const body = JSON.parse(String(init!.body)) as Body
+    if (body.kind === 'place') {
+      const n = Number(body.placeId!.slice(-1))
+      if (fail.includes(n)) return json({ error: { code: 'AI_INVALID_OUTPUT', message: 'El texto generado menciona un horario.' }, costUsd: 0.01, guideCostUsd: null }, 422)
+      return json({ value: { kind: 'place', placeId: body.placeId, text: `Nuevo ${n}.` }, costUsd: 0.01, guideCostUsd: null })
+    }
+    if (body.kind === 'intro') return json({ value: { kind: 'intro', intro: 'Intro nueva.' }, costUsd: 0.02, guideCostUsd: null })
+    if (body.kind === 'title') return json({ value: { kind: 'title', title: 'Gancho: título nuevo' }, costUsd: 0.01, guideCostUsd: null })
+    return json({ value: { kind: 'seo', seoTitle: 'SEO nuevo', seoDescription: 'Descripción nueva.' }, costUsd: 0.01, guideCostUsd: null })
+  }
+
+  it('con confirmación: los lugares en orden (cada uno ve sólo los textos nuevos), después intro, título y Google; no guarda', async () => {
+    const generate = generator()
+    const fetch = stub((url, init) => {
+      if (url === '/api/guides/g1') return json({ guide: full() })
+      if (url === '/api/guides/generate') return generate(url, init)
+    })
+    render(<GuideEditor guideId="g1" onBack={() => {}} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Generar todo con IA' }))
+    expect(screen.getByText(/Pisa el título, lo de Google, la introducción y los 4 textos de lugares/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Generar' }))
+    await waitFor(() => expect(screen.getByLabelText('Título para Google')).toHaveValue('SEO nuevo'))
+
+    const sent = bodies(fetch)
+    expect(sent.map((body) => body.kind === 'place' ? `place:${body.placeId!.slice(-1)}` : body.kind)).toEqual(['place:1', 'place:2', 'place:3', 'place:4', 'intro', 'title', 'seo'])
+    // Los textos viejos no van: cada lugar ve sólo los nuevos de antes.
+    expect(sent[0].draft.places.map((item) => item.text)).toEqual(['', '', '', ''])
+    expect(sent[2].draft.places.map((item) => item.text)).toEqual(['Nuevo 1.', 'Nuevo 2.', '', ''])
+    // Intro y título sin el título viejo; Google con el nuevo.
+    expect(sent[4].draft).toMatchObject({ title: '', intro: '' })
+    expect(sent[5].draft).toMatchObject({ title: '', intro: 'Intro nueva.' })
+    expect(sent[6].draft).toMatchObject({ title: 'Gancho: título nuevo' })
+
+    expect(screen.getByLabelText('Texto de Lugar 4')).toHaveValue('Nuevo 4.')
+    expect(screen.getByLabelText('Introducción')).toHaveValue('Intro nueva.')
+    expect(screen.getByLabelText('Título')).toHaveValue('Gancho: título nuevo')
+    expect(screen.getByText(/Listo · US\$ 0,08/)).toBeInTheDocument()
+    expect(fetch.mock.calls.some(([url, init]) => String(url) === '/api/guides/g1' && (init as RequestInit | undefined)?.method === 'PUT')).toBe(false)
+  })
+
+  it('un lugar que falla no frena el resto: se avisa con su nombre', async () => {
+    const generate = generator([2])
+    const fetch = stub((url, init) => {
+      if (url === '/api/guides/g1') return json({ guide: full() })
+      if (url === '/api/guides/generate') return generate(url, init)
+    })
+    render(<GuideEditor guideId="g1" onBack={() => {}} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Generar todo con IA' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Generar' }))
+    await waitFor(() => expect(screen.getByText(/^Listo/)).toBeInTheDocument())
+    expect(bodies(fetch)).toHaveLength(7)
+    expect(screen.getByLabelText('Texto de Lugar 3')).toHaveValue('Nuevo 3.')
+    // El que falló queda con su texto (el viejo) y su botón para reintentar.
+    expect(screen.getByLabelText('Texto de Lugar 2')).toHaveValue('Viejo 2.')
+    expect(screen.getByText(/1 lugar no se pudo generar/)).toBeInTheDocument()
+    expect(screen.getByText('Lugar 2: El texto generado menciona un horario.')).toBeInTheDocument()
+  })
+
+  it('"Cortar" frena la cola: lo generado queda y no se piden más; mientras corre no se puede guardar', async () => {
+    const generate = generator()
+    let release: () => void = () => {}
+    const fetch = stub((url, init) => {
+      if (url === '/api/guides/g1') return json({ guide: full() })
+      if (url === '/api/guides/generate') {
+        const body = JSON.parse(String(init!.body)) as Body
+        // El segundo lugar queda colgado hasta que se corta.
+        if (body.placeId === id(2)) {
+          return new Promise<Response>((_resolve, reject) => {
+            release = () => reject(new DOMException('Aborted', 'AbortError'))
+            init!.signal?.addEventListener('abort', () => release())
+          })
+        }
+        return generate(url, init)
+      }
+    })
+    render(<GuideEditor guideId="g1" onBack={() => {}} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Generar todo con IA' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Generar' }))
+    await waitFor(() => expect(screen.getByText(/Lugar 2 de 4…/)).toBeInTheDocument())
+    expect(screen.getByLabelText('Texto de Lugar 1')).toHaveValue('Nuevo 1.')
+    expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Regenerar el título con IA' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Cortar' }))
+    await waitFor(() => expect(screen.getByText(/^Cortado/)).toBeInTheDocument())
+    expect(bodies(fetch)).toHaveLength(2)
+    expect(screen.getByLabelText('Texto de Lugar 1')).toHaveValue('Nuevo 1.')
+    expect(screen.getByLabelText('Texto de Lugar 2')).toHaveValue('Viejo 2.')
+    expect(screen.getByLabelText('Título')).toHaveValue('Título viejo')
+    expect(screen.getByRole('button', { name: 'Guardar' })).toBeEnabled()
+  })
+
+  it('con menos de 4 lugares no se puede', async () => {
+    stub((url) => (url === '/api/guides/g1' ? json({ guide: detail() }) : undefined))
+    render(<GuideEditor guideId="g1" onBack={() => {}} />)
+    expect(await screen.findByRole('button', { name: 'Generar todo con IA' })).toBeDisabled()
+    expect(screen.getByText('Agregá al menos 4 lugares para generar todo.')).toBeInTheDocument()
+  })
+})
