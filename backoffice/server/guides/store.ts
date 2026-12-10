@@ -226,7 +226,7 @@ export function sqlGuidesStore(db: SqlRunner): GuidesStore {
 
     async candidateExtras(ids) {
       if (ids.length === 0) return []
-      return (await db.query(`select id::text as id, tags, description_es as "descriptionEs" from places where id::text = any($1::text[])`, [ids])) as CandidateExtra[]
+      return (await db.query(`select id::text as id, tags, description_es as "descriptionEs", prominence::float8 as prominence from places where id::text = any($1::text[])`, [ids])) as CandidateExtra[]
     },
 
     async areaData(neighborhoodId) {

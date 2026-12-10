@@ -21,17 +21,27 @@ describe('candidatos desde una idea', () => {
     expect(url.searchParams.get('loc')).toBe('all')
   })
 
-  it('los primeros 30, con los motivos de la búsqueda y tags y descripción de la base; sin cookies', async () => {
-    const fetch = vi.fn(() => ok({ results: Array.from({ length: 45 }, (_, i) => result(i + 1)), relaxed: [{ message: 'Había pocos.' }], nearby: { results: [result(99)] } }))
-    const extras = vi.fn(async (ids: string[]) => ids.map((id) => ({ id, tags: ['work'], descriptionEs: `Descripción de ${id}` })))
+  it('todos los resultados (sin el viejo tope de 30), con el total, los motivos y tags, descripción y popularidad de la base; sin cookies', async () => {
+    const fetch = vi.fn(() => ok({ results: Array.from({ length: 62 }, (_, i) => result(i + 1)), relaxed: [{ message: 'Había pocos.' }], nearby: { results: [result(99)] } }))
+    const extras = vi.fn(async (ids: string[]) => ids.map((id) => ({ id, tags: ['work'], descriptionEs: `Descripción de ${id}`, prominence: 0.5 })))
     const response = await findCandidates({ idea: 'cafés', neighborhoodId: 'CORDON', group: 'cafes' }, { appUrl: 'http://app', extras, fetch })
-    expect(response.candidates).toHaveLength(CANDIDATES_MAX)
-    expect(response.candidates[0]).toMatchObject({ id: 'p1', reasons: ['Motivo 1'], tags: ['work'], description: 'Descripción de p1', neighborhood: 'CORDON' })
+    expect(response.candidates).toHaveLength(62)
+    expect(response.total).toBe(62)
+    expect(response.candidates[0]).toMatchObject({ id: 'p1', reasons: ['Motivo 1'], tags: ['work'], description: 'Descripción de p1', neighborhood: 'CORDON', prominence: 0.5 })
     expect(response.candidates.some((candidate) => candidate.id === 'p99')).toBe(false)
     expect(response.notices).toEqual(['Había pocos.'])
-    expect(extras).toHaveBeenCalledWith(Array.from({ length: 30 }, (_, i) => `p${i + 1}`))
+    expect(extras).toHaveBeenCalledWith(Array.from({ length: 62 }, (_, i) => `p${i + 1}`))
     const init = (fetch.mock.calls[0] as unknown[])[1] as RequestInit
     expect(new Headers(init.headers).has('cookie')).toBe(false)
+  })
+
+  it('una idea muy amplia: se corta en el tope de seguridad, con el total real', async () => {
+    const fetch = vi.fn(() => ok({ results: Array.from({ length: CANDIDATES_MAX + 20 }, (_, i) => result(i + 1)) }))
+    const extras = async (ids: string[]) => ids.map((id) => ({ id, tags: [], descriptionEs: null, prominence: null }))
+    const response = await findCandidates({ idea: 'comer', neighborhoodId: null, group: 'eat' }, { appUrl: 'http://app', extras, fetch })
+    expect(response.candidates).toHaveLength(CANDIDATES_MAX)
+    expect(response.total).toBe(CANDIDATES_MAX + 20)
+    expect(response.candidates[0].prominence).toBeNull()
   })
 
   it('sin APP_URL: 503; la app caída o con error: 502', async () => {

@@ -442,7 +442,7 @@ type PlacesSectionProps = {
 function PlacesSection({ places, onAdd, onRemove, onText, ai, onGenerate, onGenerateEmpty }: PlacesSectionProps) {
   const empty = places.filter((place) => !place.text.trim()).length
   const [query, setQuery] = useState('')
-  const [results, setResults] = useState<{ status: 'idle' } | { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; places: PlaceListItem[] }>({ status: 'idle' })
+  const [results, setResults] = useState<{ status: 'idle' } | { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; places: PlaceListItem[]; page: number; hasMore: boolean; loadingMore: boolean }>({ status: 'idle' })
   const added = new Set(places.map((place) => place.placeId))
 
   const q = query.trim()
@@ -454,8 +454,8 @@ function PlacesSection({ places, onAdd, onRemove, onText, ai, onGenerate, onGene
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
       setResults({ status: 'loading' })
-      searchPublishedPlaces(q, controller.signal)
-        .then((found) => setResults({ status: 'ready', places: found }))
+      searchPublishedPlaces(q, 1, controller.signal)
+        .then((found) => setResults({ status: 'ready', places: found.places, page: 1, hasMore: found.hasMore, loadingMore: false }))
         .catch((error: unknown) => {
           if (!controller.signal.aborted) setResults({ status: 'error', message: errorMessage(error, 'No se pudo buscar.') })
         })
@@ -465,6 +465,19 @@ function PlacesSection({ places, onAdd, onRemove, onText, ai, onGenerate, onGene
       controller.abort()
     }
   }, [q])
+
+  async function showMore() {
+    if (results.status !== 'ready' || results.loadingMore) return
+    const current = results
+    setResults({ ...current, loadingMore: true })
+    try {
+      const found = await searchPublishedPlaces(q, current.page + 1)
+      const seen = new Set(current.places.map((place) => place.id))
+      setResults({ status: 'ready', places: [...current.places, ...found.places.filter((place) => !seen.has(place.id))], page: current.page + 1, hasMore: found.hasMore, loadingMore: false })
+    } catch (error) {
+      setResults({ status: 'error', message: errorMessage(error, 'No se pudo buscar.') })
+    }
+  }
 
   return (
     <section aria-labelledby="guide-places-title" className="grid gap-4 rounded-xl border bg-background p-5">
@@ -503,6 +516,11 @@ function PlacesSection({ places, onAdd, onRemove, onText, ai, onGenerate, onGene
               </li>
             ))}
           </ul>
+        )}
+        {shown.status === 'ready' && shown.hasMore && (
+          <Button type="button" variant="outline" size="sm" className="justify-self-start" disabled={shown.loadingMore} onClick={() => void showMore()}>
+            {shown.loadingMore ? 'Cargando…' : 'Mostrar más'}
+          </Button>
         )}
       </div>
 

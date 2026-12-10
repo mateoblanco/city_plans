@@ -7,7 +7,8 @@ import type { GuideCandidate, GuideCandidatesResponse } from '../../src/types/gu
  * persona: sin cookies (ni ubicación, ni guardados), `loc=all`, `profile=off` y sin filtro de horario. El barrio (o toda
  * la ciudad) y el grupo de la guía van como filtro e intención; el barrio nunca se relaja en el motor.
  */
-export const CANDIDATES_MAX = 30
+/** Tope de seguridad para una idea muy amplia y sin barrio: con barrio + grupo entran todos. El cliente los muestra de a 30. */
+export const CANDIDATES_MAX = 300
 
 export type CandidateQuery = { idea: string; neighborhoodId: string | null; group: GuideGroup }
 
@@ -33,7 +34,7 @@ type SearchResultLike = {
 type SearchResponseLike = { results?: SearchResultLike[]; relaxed?: { message: string }[] }
 
 /** Lo que la búsqueda no trae y sí la base del backoffice. */
-export type CandidateExtra = { id: string; tags: string[]; descriptionEs: string | null }
+export type CandidateExtra = { id: string; tags: string[]; descriptionEs: string | null; prominence: number | null }
 
 export class CandidatesError extends Error {
   readonly status: 502 | 503
@@ -48,7 +49,7 @@ type Fetch = (url: string, init?: RequestInit) => Promise<Response>
 /**
  * Busca en la app y suma tags y descripción de la base. /api/search no pagina: devuelve en `results` todos los que pasan
  * el corte por relevancia (la app los muestra de a 12 en el cliente), así que alcanza con un pedido; se toman los
- * primeros CANDIDATES_MAX. "Cerca de <barrio>" (`nearby`, fuera del barrio) y "Para vos" no se usan.
+ * primeros CANDIDATES_MAX (y `total`, cuántos había). "Cerca de <barrio>" (`nearby`, fuera del barrio) y "Para vos" no se usan.
  */
 export async function findCandidates(
   query: CandidateQuery,
@@ -66,7 +67,8 @@ export async function findCandidates(
     const detail = error instanceof Error ? error.message : String(error)
     throw new CandidatesError(502, `No se pudo buscar en la app (¿está corriendo en ${appUrl}?): ${detail}`)
   }
-  const results = (data.results ?? []).slice(0, CANDIDATES_MAX)
+  const all = data.results ?? []
+  const results = all.slice(0, CANDIDATES_MAX)
   const extras = new Map((await deps.extras(results.map((result) => result.id))).map((extra) => [extra.id, extra]))
   const candidates: GuideCandidate[] = results.map((result) => ({
     id: result.id,
@@ -79,6 +81,7 @@ export async function findCandidates(
     reasons: result.reasons ?? [],
     tags: extras.get(result.id)?.tags ?? [],
     description: extras.get(result.id)?.descriptionEs ?? null,
+    prominence: extras.get(result.id)?.prominence ?? null,
   }))
-  return { candidates, notices: (data.relaxed ?? []).map((notice) => notice.message) }
+  return { candidates, total: all.length, notices: (data.relaxed ?? []).map((notice) => notice.message) }
 }

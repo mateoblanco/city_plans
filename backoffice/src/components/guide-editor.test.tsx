@@ -34,24 +34,73 @@ afterEach(() => {
 })
 
 describe('GuideEditor › candidatos desde una idea', () => {
-  it('busca con el barrio y el grupo de la guía, marca los que ya están y agregar suma al final', async () => {
-    const candidate = (n: number) => ({ id: id(n), name: `Lugar ${n}`, neighborhood: 'CORDON', categories: ['cafe'], iconCategory: 'coffee', logoUrl: null, logoBgColor: null, reasons: ['Para trabajar'], tags: ['work'], description: 'Un café tranquilo.' })
+  const candidate = (n: number, prominence: number | null = null) => ({ id: id(n), name: `Lugar ${n}`, neighborhood: 'CORDON', categories: ['cafe'], iconCategory: 'coffee', logoUrl: null, logoBgColor: null, reasons: ['Para trabajar'], tags: ['work'], description: 'Un café tranquilo.', prominence })
+  const names = (list: HTMLElement) => within(list).getAllByRole('listitem').map((item) => item.querySelector('.font-medium')?.textContent)
+
+  it('busca con el barrio y el grupo de la guía, esconde los que ya están (o los marca) y agregar suma al final', async () => {
     const fetch = stub((url) => {
       if (url === '/api/guides/g1') return json({ guide: detail() })
-      if (url === '/api/guides/candidates') return json({ candidates: [candidate(2), candidate(3)], notices: [] })
+      if (url === '/api/guides/candidates') return json({ candidates: [candidate(2), candidate(3), candidate(4)], total: 3, notices: [] })
     })
     render(<GuideEditor guideId="g1" onBack={() => {}} />)
     await userEvent.type(await screen.findByPlaceholderText(/Idea: cafés tranquilos/), 'cafés tranquilos para trabajar')
     await userEvent.click(screen.getByRole('button', { name: 'Buscar lugares' }))
     const list = await screen.findByRole('list', { name: 'Candidatos' })
     expect(bodyOf(fetch, '/api/guides/candidates')).toEqual({ idea: 'cafés tranquilos para trabajar', neighborhoodId: 'CORDON', group: 'cafes' })
-    expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent('En la guía')
-    expect(within(list).getAllByRole('listitem')[1]).toHaveTextContent('Por qué apareció: Para trabajar')
-    expect(within(list).getAllByRole('listitem')[1]).toHaveTextContent('Un café tranquilo.')
+    expect(screen.getByText('3 lugares')).toBeInTheDocument()
+    expect(names(list)).toEqual(['Lugar 3', 'Lugar 4'])
+    expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent('Por qué apareció: Para trabajar')
+    expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent('Un café tranquilo.')
     await userEvent.click(within(list).getByRole('button', { name: 'Agregar Lugar 3 a la guía' }))
     const places = screen.getByRole('list', { name: 'Lugares de la guía' })
-    expect(within(places).getAllByRole('listitem').map((item) => item.querySelector('.font-medium')?.textContent)).toEqual(['Lugar 1', 'Lugar 2', 'Lugar 3'])
-    expect(within(list).getAllByText('En la guía')).toHaveLength(2)
+    expect(names(places)).toEqual(['Lugar 1', 'Lugar 2', 'Lugar 3'])
+    expect(names(screen.getByRole('list', { name: 'Candidatos' }))).toEqual(['Lugar 4'])
+    await userEvent.click(screen.getByRole('checkbox', { name: /Ocultar los que ya agregué/ }))
+    const all = screen.getByRole('list', { name: 'Candidatos' })
+    expect(names(all)).toEqual(['Lugar 2', 'Lugar 3', 'Lugar 4'])
+    expect(within(all).getAllByText('En la guía')).toHaveLength(2)
+  })
+
+  it('todos de a 30 con "Mostrar más", y ordenados por popularidad si se elige', async () => {
+    const many = Array.from({ length: 45 }, (_, i) => candidate(i + 3, i === 40 ? 0.9 : 0.1))
+    stub((url) => {
+      if (url === '/api/guides/g1') return json({ guide: detail() })
+      if (url === '/api/guides/candidates') return json({ candidates: many, total: 45, notices: [] })
+    })
+    render(<GuideEditor guideId="g1" onBack={() => {}} />)
+    await userEvent.type(await screen.findByPlaceholderText(/Idea: cafés tranquilos/), 'cafés')
+    await userEvent.click(screen.getByRole('button', { name: 'Buscar lugares' }))
+    const list = await screen.findByRole('list', { name: 'Candidatos' })
+    expect(screen.getByText('45 lugares')).toBeInTheDocument()
+    expect(within(list).getAllByRole('listitem')).toHaveLength(30)
+    await userEvent.click(screen.getByRole('button', { name: 'Mostrar más (15)' }))
+    expect(within(screen.getByRole('list', { name: 'Candidatos' })).getAllByRole('listitem')).toHaveLength(45)
+    expect(screen.queryByRole('button', { name: /Mostrar más/ })).not.toBeInTheDocument()
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: /Ordenar/ }), 'prominence')
+    expect(names(screen.getByRole('list', { name: 'Candidatos' }))[0]).toBe('Lugar 43')
+  })
+})
+
+describe('GuideEditor › buscar lugares por nombre', () => {
+  it('publicados, por popularidad, de a 30 con "Mostrar más" (la página siguiente)', async () => {
+    const item = (n: number) => ({ id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, name: `Bar ${n}`, neighborhoodId: 'POCITOS', status: 'published' })
+    const fetch = stub((url) => {
+      if (url === '/api/guides/g1') return json({ guide: detail() })
+      if (url.startsWith('/api/places?')) {
+        const page = Number(new URLSearchParams(url.split('?')[1]).get('page') ?? '1')
+        const places = page === 1 ? Array.from({ length: 30 }, (_, i) => item(i + 10)) : Array.from({ length: 5 }, (_, i) => item(i + 40))
+        return json({ places, total: 35, counts: { all: 35, published: 35, review: 0 } })
+      }
+    })
+    render(<GuideEditor guideId="g1" onBack={() => {}} />)
+    await userEvent.type(await screen.findByPlaceholderText('Buscar lugares publicados por nombre'), 'bar pocitos')
+    const results = await screen.findByRole('list', { name: 'Resultados' })
+    expect(within(results).getAllByRole('listitem')).toHaveLength(30)
+    const params = new URLSearchParams(String(fetch.mock.calls.find(([input]) => String(input).startsWith('/api/places?'))![0]).split('?')[1])
+    expect(Object.fromEntries(params)).toMatchObject({ q: 'bar pocitos', status: 'published', sort: 'prominence', pageSize: '30' })
+    await userEvent.click(screen.getByRole('button', { name: 'Mostrar más' }))
+    await waitFor(() => expect(within(screen.getByRole('list', { name: 'Resultados' })).getAllByRole('listitem')).toHaveLength(35))
+    expect(screen.queryByRole('button', { name: 'Mostrar más' })).not.toBeInTheDocument()
   })
 })
 

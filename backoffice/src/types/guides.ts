@@ -113,10 +113,14 @@ export type GuideCandidate = {
   reasons: string[]
   tags: string[]
   description: string | null
+  /** Popularidad (0 a 1) de la base, para ordenar por popularidad. */
+  prominence: number | null
 }
 
 export type GuideCandidatesResponse = {
   candidates: GuideCandidate[]
+  /** Cuántos devolvió la búsqueda (antes del tope de seguridad). */
+  total: number
   /** Avisos de la búsqueda (lo que relajó). */
   notices: string[]
 }

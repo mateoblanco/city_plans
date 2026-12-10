@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import { Check, Plus, Search } from 'lucide-react'
 import { PlaceIcon } from '@/components/place-icon'
 import { Button } from '@/components/ui/button'
@@ -7,6 +7,7 @@ import type { GuideGroup } from '@/data/guides'
 import type { IconCategory } from '@/data/icon-categories'
 import { neighborhoodDisplayName } from '@/data/neighborhood-names'
 import { label } from '@/data/tags'
+import { CANDIDATES_PAGE, sortCandidates, type CandidateOrder as Order } from '@/lib/guide-candidates'
 import { searchGuideCandidates } from '@/lib/guides-api'
 import type { GuideCandidate } from '@/types/guides'
 
@@ -15,7 +16,8 @@ const DESCRIPTION_MAX = 160
 
 const short = (text: string | null) => (!text ? null : text.length <= DESCRIPTION_MAX ? text : `${text.slice(0, DESCRIPTION_MAX - 1).replace(/\s+\S*$/, '')}…`)
 
-type State = { status: 'idle' } | { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; candidates: GuideCandidate[]; notices: string[]; scope: string }
+type State = { status: 'idle' } | { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; candidates: GuideCandidate[]; total: number; notices: string[]; scope: string }
+
 
 type Props = {
   idea: string
@@ -29,23 +31,33 @@ type Props = {
 
 /**
  * "Buscar candidatos": la idea pasa por la búsqueda de la app con el barrio (o toda la ciudad) y el grupo de la guía.
- * Hasta 30 lugares con logo, tipo, tags, descripción y por qué aparecieron; "Agregar" lo suma al final de la guía.
+ * Todos los lugares que encuentra, de a 30, con logo, tipo, tags, descripción y por qué aparecieron; "Agregar" lo suma al
+ * final de la guía. Se pueden ordenar por popularidad y esconder los que ya están en la guía.
  */
 export function GuideCandidates({ idea, onIdea, neighborhoodId, group, added, onAdd }: Props) {
   const [state, setState] = useState<State>({ status: 'idle' })
+  const [shownCount, setShownCount] = useState(CANDIDATES_PAGE)
+  const [hideAdded, setHideAdded] = useState(true)
+  const [order, setOrder] = useState<Order>('relevance')
   const scope = neighborhoodId ? (neighborhoodDisplayName(neighborhoodId) ?? neighborhoodId) : 'toda la ciudad'
 
   async function search(event: FormEvent) {
     event.preventDefault()
     if (idea.trim().length < 2) return
     setState({ status: 'loading' })
+    setShownCount(CANDIDATES_PAGE)
     try {
-      const { candidates, notices } = await searchGuideCandidates(idea.trim(), neighborhoodId, group)
-      setState({ status: 'ready', candidates, notices, scope })
+      const { candidates, total, notices } = await searchGuideCandidates(idea.trim(), neighborhoodId, group)
+      setState({ status: 'ready', candidates, total, notices, scope })
     } catch (error) {
       setState({ status: 'error', message: error instanceof Error ? error.message : 'No se pudo buscar.' })
     }
   }
+
+  const all = state.status === 'ready' ? state.candidates : null
+  const visible = useMemo(() => (all ? sortCandidates(all, order).filter((candidate) => !hideAdded || !added.has(candidate.id)) : []), [all, order, hideAdded, added])
+  const hiddenAdded = all ? all.filter((candidate) => added.has(candidate.id)).length : 0
+  const page = visible.slice(0, shownCount)
 
   return (
     <section aria-labelledby="guide-candidates-title" className="grid gap-4 rounded-xl border bg-background p-5">
@@ -69,8 +81,28 @@ export function GuideCandidates({ idea, onIdea, neighborhoodId, group, added, on
       {state.status === 'ready' && state.notices.map((notice) => <p key={notice} className="text-xs text-muted-foreground">{notice}</p>)}
       {state.status === 'ready' && state.candidates.length === 0 && <p className="text-sm text-muted-foreground">Ningún lugar para esa idea en {state.scope}.</p>}
       {state.status === 'ready' && state.candidates.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+          <p className="font-medium" aria-live="polite">
+            {state.total === 1 ? '1 lugar' : `${state.total} lugares`}
+            {state.total > state.candidates.length && <span className="font-normal text-muted-foreground"> (se muestran los primeros {state.candidates.length}: afiná la idea o elegí un barrio)</span>}
+          </p>
+          <label className="inline-flex items-center gap-1.5">
+            <input type="checkbox" className="size-4 accent-primary" checked={hideAdded} onChange={(event) => setHideAdded(event.target.checked)} />
+            Ocultar los que ya agregué{hiddenAdded > 0 ? ` (${hiddenAdded})` : ''}
+          </label>
+          <label className="inline-flex items-center gap-1.5">
+            Ordenar:
+            <select className="h-8 rounded-lg border bg-background px-2 text-sm" value={order} onChange={(event) => setOrder(event.target.value as Order)}>
+              <option value="relevance">relevancia</option>
+              <option value="prominence">popularidad</option>
+            </select>
+          </label>
+        </div>
+      )}
+      {state.status === 'ready' && state.candidates.length > 0 && visible.length === 0 && <p className="text-sm text-muted-foreground">Ya agregaste todos.</p>}
+      {state.status === 'ready' && visible.length > 0 && (
         <ul aria-label="Candidatos" className="grid gap-2 md:grid-cols-2">
-          {state.candidates.map((candidate) => {
+          {page.map((candidate) => {
             const inGuide = added.has(candidate.id)
             return (
               <li key={candidate.id} className={`flex gap-3 rounded-lg border p-3 ${inGuide ? 'bg-muted/50' : ''}`}>
@@ -113,6 +145,11 @@ export function GuideCandidates({ idea, onIdea, neighborhoodId, group, added, on
             )
           })}
         </ul>
+      )}
+      {state.status === 'ready' && visible.length > shownCount && (
+        <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => setShownCount((count) => count + CANDIDATES_PAGE)}>
+          Mostrar más ({visible.length - shownCount})
+        </Button>
       )}
     </section>
   )

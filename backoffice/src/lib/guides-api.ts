@@ -60,8 +60,12 @@ export async function saveGuideIntro(city: GuideCity, neighborhoodId: string | n
 }
 
 /** El buscador del editor: lugares publicados por nombre (el mismo GET /api/places de Lugares). */
-export async function searchPublishedPlaces(q: string, signal?: AbortSignal): Promise<PlaceListItem[]> {
-  return (await listSavedPlaces({ q, status: 'published', sort: 'name', page: 1, pageSize: 10 }, signal)).places
+export const PLACE_SEARCH_PAGE_SIZE = 30
+
+/** Lugares publicados por nombre (cada palabra por separado), los que empiezan con lo escrito primero y después por popularidad. */
+export async function searchPublishedPlaces(q: string, page: number, signal?: AbortSignal): Promise<{ places: PlaceListItem[]; hasMore: boolean }> {
+  const { places, total } = await listSavedPlaces({ q, status: 'published', sort: 'prominence', page, pageSize: PLACE_SEARCH_PAGE_SIZE }, signal)
+  return { places, hasMore: page * PLACE_SEARCH_PAGE_SIZE < total }
 }
 
 /** Candidatos para la guía desde una idea (la búsqueda de la app, con el barrio y el grupo de la guía). */

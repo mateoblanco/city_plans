@@ -29,11 +29,15 @@ export type PlacesReader = {
 /** % y _ de LIKE, escapados: la búsqueda por nombre es literal. */
 const likeLiteral = (value: string) => value.replace(/[\\%_]/g, (char) => `\\${char}`)
 
+/** Las palabras de la búsqueda por nombre, sin repetir. */
+export const queryWords = (q: string | undefined) => [...new Set((q ?? '').trim().toLowerCase().split(/\s+/).filter(Boolean))]
+
 /** Filtros del listado salvo el status, que va aparte para contar las pestañas. */
-function filtersOf(query: Omit<PlaceListQuery, 'page' | 'pageSize'>): SQL[] {
+export function filtersOf(query: Omit<PlaceListQuery, 'page' | 'pageSize'>): SQL[] {
   const conditions: SQL[] = []
-  // Contra f_unaccent(lower(name)): así Postgres usa places_name_trgm_idx.
-  if (query.q) conditions.push(sql`f_unaccent(lower(${places.name})) like '%' || f_unaccent(lower(${likeLiteral(query.q)})) || '%'`)
+  // Cada palabra por separado (AND), en cualquier orden: "facal 18 de julio" encuentra "Facal". Contra
+  // f_unaccent(lower(name)): así Postgres usa places_name_trgm_idx.
+  for (const word of queryWords(query.q)) conditions.push(sql`f_unaccent(lower(${places.name})) like '%' || f_unaccent(lower(${likeLiteral(word)})) || '%'`)
   if (query.neighborhood) conditions.push(eq(places.neighborhoodId, query.neighborhood))
   if (query.category) conditions.push(sql`${places.categories} @> array[${query.category}]::text[]`)
   // Publicar y los motivos de revisión son decisiones de status, no edición (editedFields).
@@ -59,7 +63,13 @@ function filtersOf(query: Omit<PlaceListQuery, 'page' | 'pageSize'>): SQL[] {
   return conditions
 }
 
-function orderOf(sort: PlaceListQuery['sort']): SQL[] {
+/** Con una búsqueda por nombre y orden por popularidad, primero los que empiezan con lo escrito. */
+export function orderOf(sort: PlaceListQuery['sort'], q?: string): SQL[] {
+  const typed = q?.trim()
+  if (sort === 'prominence' && typed) {
+    const startsWith = sql`case when f_unaccent(lower(${places.name})) like f_unaccent(lower(${likeLiteral(typed)})) || '%' then 0 else 1 end`
+    return [asc(startsWith), desc(places.prominence), desc(places.updatedAt)]
+  }
   if (sort === 'prominence') return [desc(places.prominence), desc(places.updatedAt)]
   if (sort === 'name') return [asc(sql`f_unaccent(lower(${places.name}))`), asc(places.id)]
   return [desc(places.updatedAt), asc(places.id)]
@@ -76,7 +86,7 @@ export function drizzlePlacesReader(db: NeonHttpDatabase<typeof schema>): Places
       const where = and(...filters, ...(query.status ? [eq(places.status, query.status)] : []), ...(query.ids ? [inArray(places.id, query.ids)] : []))
       const order = query.ids
         ? [asc(sql`array_position(${idArray(query.ids)}, ${places.id})`)]
-        : orderOf(query.sort)
+        : orderOf(query.sort, query.q)
       const [rows, [counts]] = await Promise.all([
         db
           .select({
@@ -190,7 +200,7 @@ export function drizzlePlaceIds(db: NeonHttpDatabase<typeof schema>): PlaceIdsRe
       return db.select({ id: places.id, googlePlaceId: places.googlePlaceId })
         .from(places)
         .where(and(...filtersOf(query), ...(query.status ? [eq(places.status, query.status)] : [])))
-        .orderBy(...orderOf(query.sort))
+        .orderBy(...orderOf(query.sort, query.q))
     },
     async googleIds(ids) {
       if (ids.length === 0) return []
