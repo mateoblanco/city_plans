@@ -9,10 +9,12 @@ import { MIN_GUIDE_PLACES, MIN_NEIGHBORHOOD_GUIDES, publishIssues, SEO_DESCRIPTI
 import { DEFAULT_GUIDE_COLOR, GUIDE_COLOR_FAMILIES, guideColorLabel, type GuideColor } from '@/data/guide-colors'
 import { NEIGHBORHOOD_NAMES, neighborhoodDisplayName } from '@/data/neighborhood-names'
 import { formatGuideDate, GROUP_OPTIONS, STATUS_LABELS } from '@/lib/guide-labels'
-import { formatAiCost, getGuide, getGuideNeighborhoodCounts, guidePreviewUrl, saveGuide, searchPublishedPlaces, setGuidePublished } from '@/lib/guides-api'
+import { formatAiCost, getGuide, getGuideNeighborhoodCounts, guidePreviewUrl, listGuides, saveGuide, searchPublishedPlaces, setGuidePublished } from '@/lib/guides-api'
+import { pickGuideColor } from '@/lib/guide-color-pick'
+import { targetSearch } from '@/data/guide-search'
 import { AiButton, AiCreditNotice, GenerateAll } from '@/components/guide-ai'
 import { useGuideAi, type GuideAi } from '@/hooks/use-guide-ai'
-import { GuideCandidates } from '@/components/guide-candidates'
+import { GuideCandidates, type CandidateSearchRequest } from '@/components/guide-candidates'
 import { GuideDeleteDialog } from '@/components/guide-delete-dialog'
 import type { GuideCandidate, GuideDetail, GuideGeneratedValue, GuideGenerateDraft, GuideInput, GuideNeighborhoodCountsResponse, GuidePlaceDetail } from '@/types/guides'
 import type { PlaceListItem } from '@/types/places'
@@ -97,12 +99,23 @@ export function GuideEditor({ guideId, onBack, onCreated }: Props) {
   // Cuántas guías cuentan para la página de cada barrio en la app (publicadas con algún lugar publicado).
   const [counts, setCounts] = useState<GuideNeighborhoodCountsResponse | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  // Guía nueva: el bloque "Empezar" (barrio + grupo → candidatos) y el color elegido solo hasta que se toque a mano.
+  const isNew = guideId === null && !saved
+  const [searchRequest, setSearchRequest] = useState<CandidateSearchRequest | null>(null)
+  const [colorTouched, setColorTouched] = useState(false)
+  // Los colores de las otras guías, por barrio (null = toda la ciudad), para elegir uno distinto.
+  const [otherColors, setOtherColors] = useState<{ neighborhoodId: string | null; color: string }[] | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
     getGuideNeighborhoodCounts(controller.signal).then(setCounts).catch(() => {})
+    if (guideId === null) {
+      listGuides({}, controller.signal)
+        .then(({ guides }) => setOtherColors(guides.map((guide) => ({ neighborhoodId: guide.neighborhoodId, color: guide.color }))))
+        .catch(() => {})
+    }
     return () => controller.abort()
-  }, [])
+  }, [guideId])
 
   useEffect(() => {
     if (!guideId) return
@@ -221,11 +234,36 @@ export function GuideEditor({ guideId, onBack, onCreated }: Props) {
     }
   }
 
+  /**
+   * "Empezar": elegir barrio o grupo carga la idea con la búsqueda objetivo ("dónde comer en Pocitos") si estaba vacía o
+   * era la automática, elige un color que no usen las otras guías del barrio (si no se tocó) y busca los candidatos.
+   */
+  const start = (neighborhoodId: string | null, group: GuideGroup) => {
+    const auto = targetSearch(form.group, form.neighborhoodId)
+    const nextIdea = !idea.trim() || idea === auto ? targetSearch(group, neighborhoodId) : idea
+    const color = colorTouched || !otherColors ? form.color : pickGuideColor(otherColors.filter((guide) => guide.neighborhoodId === neighborhoodId).map((guide) => guide.color))
+    setNotice(null)
+    setForm((current) => ({ ...current, neighborhoodId, group, color }))
+    setIdea(nextIdea)
+    setSearchRequest((current) => ({ idea: nextIdea, n: (current?.n ?? 0) + 1 }))
+  }
+  const searchIdea = (event: React.FormEvent) => {
+    event.preventDefault()
+    if (idea.trim().length >= 2) setSearchRequest((current) => ({ idea, n: (current?.n ?? 0) + 1 }))
+  }
+
   const addPlace = (place: PlaceListItem) =>
     set('places', [...form.places, { placeId: place.id, text: '', name: place.name, slug: '', neighborhoodId: place.neighborhoodId, status: place.status }])
   /** Un candidato de la búsqueda (todos publicados) al final de la guía, como agregarlo por nombre. */
   const addCandidate = (candidate: GuideCandidate) =>
     set('places', [...form.places, { placeId: candidate.id, text: '', name: candidate.name, slug: '', neighborhoodId: candidate.neighborhood, status: 'published' }])
+  const addCandidates = (candidates: GuideCandidate[]) => {
+    const inGuide = new Set(form.places.map((place) => place.placeId))
+    set('places', [
+      ...form.places,
+      ...candidates.filter((candidate) => !inGuide.has(candidate.id)).map((candidate) => ({ placeId: candidate.id, text: '', name: candidate.name, slug: '', neighborhoodId: candidate.neighborhood, status: 'published' })),
+    ])
+  }
   const draft = draftOf(form, idea)
   const noPlaces = form.places.length === 0
   const removePlace = (placeId: string) => set('places', form.places.filter((place) => place.placeId !== placeId))
@@ -272,6 +310,58 @@ export function GuideEditor({ guideId, onBack, onCreated }: Props) {
         {dirty && <span className="text-xs text-muted-foreground">Cambios sin guardar</span>}
       </div>
 
+      {isNew && (
+        <section aria-labelledby="guide-start-title" className="grid gap-4 rounded-xl border bg-background p-5">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h4 id="guide-start-title" className="font-semibold">Empezar</h4>
+            <span className="text-xs text-muted-foreground">Elegí el barrio y el tipo: aparecen todos los lugares para elegir.</span>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div className={fieldClass}>
+              <label htmlFor="guide-neighborhood">Barrio</label>
+              <select
+                id="guide-neighborhood"
+                className={selectClass}
+                value={form.neighborhoodId ?? ''}
+                onChange={(event) => start(event.target.value || null, form.group)}
+                aria-describedby={form.neighborhoodId ? 'guide-neighborhood-hint' : undefined}
+              >
+                <option value="">Toda la ciudad</option>
+                {NEIGHBORHOOD_OPTIONS.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
+              </select>
+              {form.neighborhoodId && <NeighborhoodPageHint counts={counts} neighborhoodId={form.neighborhoodId} />}
+            </div>
+            <label className={fieldClass}>
+              Grupo
+              <select className={selectClass} value={form.group} onChange={(event) => start(form.neighborhoodId, event.target.value as GuideGroup)}>
+                {GROUP_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+            </label>
+            <form className={fieldClass} onSubmit={searchIdea}>
+              <label htmlFor="guide-idea">Idea (opcional)</label>
+              <div className="flex gap-2">
+                <Input id="guide-idea" value={idea} onChange={(event) => setIdea(event.target.value)} placeholder="dónde comer en Pocitos" maxLength={200} />
+                <Button type="submit" variant="outline" disabled={idea.trim().length < 2} aria-label="Buscar con la idea">
+                  <Search aria-hidden="true" />
+                </Button>
+              </div>
+              <span className="text-xs font-normal text-muted-foreground">La búsqueda que querés ganar en Google. También guía a la IA.</span>
+            </form>
+          </div>
+          <GuideCandidates
+            idea={idea}
+            onIdea={setIdea}
+            neighborhoodId={form.neighborhoodId}
+            group={form.group}
+            added={new Set(form.places.map((place) => place.placeId))}
+            onAdd={addCandidate}
+            onAddMany={addCandidates}
+            searchRequest={searchRequest}
+            hideIdea
+          />
+        </section>
+      )}
+
       <AiCreditNotice ai={ai} />
       <GenerateAll ai={ai} places={form.places.length} hasText={hasText} disabled={busy !== null} onStart={generateAll} />
 
@@ -298,27 +388,37 @@ export function GuideEditor({ guideId, onBack, onCreated }: Props) {
           </span>
           {slugProblems.map((issue) => <span key={issue.code} className="text-xs font-normal text-destructive">{issue.message}</span>)}
         </label>
-        <div className={fieldClass}>
-          <label htmlFor="guide-neighborhood">Barrio</label>
-          <select
-            id="guide-neighborhood"
-            className={selectClass}
-            value={form.neighborhoodId ?? ''}
-            onChange={(event) => set('neighborhoodId', event.target.value || null)}
-            aria-describedby={form.neighborhoodId ? 'guide-neighborhood-hint' : undefined}
-          >
-            <option value="">Toda la ciudad</option>
-            {NEIGHBORHOOD_OPTIONS.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
-          </select>
-          {form.neighborhoodId && <NeighborhoodPageHint counts={counts} neighborhoodId={form.neighborhoodId} />}
-        </div>
-        <label className={fieldClass}>
-          Grupo
-          <select className={selectClass} value={form.group} onChange={(event) => set('group', event.target.value as GuideGroup)}>
-            {GROUP_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-          </select>
-        </label>
-        <ColorPicker value={form.color} onChange={(color) => set('color', color)} />
+        {!isNew && (
+          <>
+            <div className={fieldClass}>
+              <label htmlFor="guide-neighborhood">Barrio</label>
+              <select
+                id="guide-neighborhood"
+                className={selectClass}
+                value={form.neighborhoodId ?? ''}
+                onChange={(event) => set('neighborhoodId', event.target.value || null)}
+                aria-describedby={form.neighborhoodId ? 'guide-neighborhood-hint' : undefined}
+              >
+                <option value="">Toda la ciudad</option>
+                {NEIGHBORHOOD_OPTIONS.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
+              </select>
+              {form.neighborhoodId && <NeighborhoodPageHint counts={counts} neighborhoodId={form.neighborhoodId} />}
+            </div>
+            <label className={fieldClass}>
+              Grupo
+              <select className={selectClass} value={form.group} onChange={(event) => set('group', event.target.value as GuideGroup)}>
+                {GROUP_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+            </label>
+          </>
+        )}
+        <ColorPicker
+          value={form.color}
+          onChange={(color) => {
+            setColorTouched(true)
+            set('color', color)
+          }}
+        />
         <div className={fieldClass}>
           <FieldHeader htmlFor="guide-seo-title" label="Título para Google">
             <AiButton ai={ai} slotKey="seo" hasValue={Boolean(form.seoTitle || form.seoDescription)} what="el título y la descripción para Google" disabled={noPlaces || locked} onClick={() => void generate('seo', { kind: 'seo', draft })} />
@@ -350,7 +450,9 @@ export function GuideEditor({ guideId, onBack, onCreated }: Props) {
         </div>
       </section>
 
-      <GuideCandidates idea={idea} onIdea={setIdea} neighborhoodId={form.neighborhoodId} group={form.group} added={new Set(form.places.map((place) => place.placeId))} onAdd={addCandidate} />
+      {!isNew && (
+        <GuideCandidates idea={idea} onIdea={setIdea} neighborhoodId={form.neighborhoodId} group={form.group} added={new Set(form.places.map((place) => place.placeId))} onAdd={addCandidate} onAddMany={addCandidates} />
+      )}
 
       <PlacesSection
         places={form.places}

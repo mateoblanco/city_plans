@@ -8,7 +8,7 @@ const json = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.
 
 const summary = (patch: Partial<GuideSummary>): GuideSummary => ({
   id: 'g1', slug: 'cafes', city: 'montevideo', neighborhoodId: 'CORDON', group: 'cafes', title: 'Cafés donde nadie te apura', status: 'published',
-  featured: false, placeCount: 9, publishedAt: '2026-11-19T12:00:00Z', contentUpdatedAt: '2026-11-19T12:00:00Z', warnings: [], ...patch,
+  featured: false, color: '#FF8E00', placeCount: 9, publishedAt: '2026-11-19T12:00:00Z', contentUpdatedAt: '2026-11-19T12:00:00Z', warnings: [], ...patch,
 })
 
 const place = (n: number, status = 'published') => ({ placeId: `00000000-0000-4000-8000-00000000000${n}`, text: `Texto ${n}`, name: `Lugar ${n}`, slug: `lugar-${n}`, neighborhoodId: 'CORDON', status })

@@ -116,6 +116,7 @@ describe('guías en Postgres (0027)', () => {
     await pg.exec(`update guides set content_updated_at = '2026-05-01T12:00:00Z'`)
     const [row] = await store.list(new Date('2026-11-19T12:00:00Z'))
     expect(row.placeCount).toBe(4)
+    expect(row.color).toBe('#FF8E00')
     expect(row.warnings).toEqual([
       { code: 'unpublished_places', places: ['Sauco'] },
       { code: 'stale', months: 6 },

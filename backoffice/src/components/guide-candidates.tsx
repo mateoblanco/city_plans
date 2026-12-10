@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Check, Plus, Search } from 'lucide-react'
 import { PlaceIcon } from '@/components/place-icon'
 import { Button } from '@/components/ui/button'
@@ -18,6 +18,11 @@ const short = (text: string | null) => (!text ? null : text.length <= DESCRIPTIO
 
 type State = { status: 'idle' } | { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; candidates: GuideCandidate[]; total: number; notices: string[]; scope: string }
 
+/** Lo recomendado para una guía de barrio. */
+export const RECOMMENDED_NEIGHBORHOOD_PLACES = '15 a 20'
+
+/** Un pedido de búsqueda desde afuera (al elegir barrio y grupo en una guía nueva): cada `n` nuevo busca de nuevo. */
+export type CandidateSearchRequest = { idea: string; n: number }
 
 type Props = {
   idea: string
@@ -27,6 +32,11 @@ type Props = {
   /** Los ids que ya están en la guía (se marcan y no se pueden agregar de nuevo). */
   added: ReadonlySet<string>
   onAdd: (candidate: GuideCandidate) => void
+  /** Agrega varios de una vez, en el orden en que se muestran. */
+  onAddMany: (candidates: GuideCandidate[]) => void
+  searchRequest?: CandidateSearchRequest | null
+  /** Ocupar menos: sin el campo de idea (en una guía nueva la idea va en "Empezar"). */
+  hideIdea?: boolean
 }
 
 /**
@@ -34,30 +44,76 @@ type Props = {
  * Todos los lugares que encuentra, de a 30, con logo, tipo, tags, descripción y por qué aparecieron; "Agregar" lo suma al
  * final de la guía. Se pueden ordenar por popularidad y esconder los que ya están en la guía.
  */
-export function GuideCandidates({ idea, onIdea, neighborhoodId, group, added, onAdd }: Props) {
+export function GuideCandidates({ idea, onIdea, neighborhoodId, group, added, onAdd, onAddMany, searchRequest, hideIdea }: Props) {
   const [state, setState] = useState<State>({ status: 'idle' })
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
+  const controller = useRef<AbortController | null>(null)
   const [shownCount, setShownCount] = useState(CANDIDATES_PAGE)
   const [hideAdded, setHideAdded] = useState(true)
   const [order, setOrder] = useState<Order>('relevance')
   const scope = neighborhoodId ? (neighborhoodDisplayName(neighborhoodId) ?? neighborhoodId) : 'toda la ciudad'
 
-  async function search(event: FormEvent) {
-    event.preventDefault()
-    if (idea.trim().length < 2) return
+  /** Busca (cortando la búsqueda anterior si seguía): la última que se pidió es la que queda. */
+  async function search(text: string) {
+    if (text.trim().length < 2) return
+    controller.current?.abort()
+    const current = new AbortController()
+    controller.current = current
     setState({ status: 'loading' })
     setShownCount(CANDIDATES_PAGE)
+    setSelected(new Set())
     try {
-      const { candidates, total, notices } = await searchGuideCandidates(idea.trim(), neighborhoodId, group)
-      setState({ status: 'ready', candidates, total, notices, scope })
+      const { candidates, total, notices } = await searchGuideCandidates(text.trim(), neighborhoodId, group, current.signal)
+      if (!current.signal.aborted) setState({ status: 'ready', candidates, total, notices, scope })
     } catch (error) {
-      setState({ status: 'error', message: error instanceof Error ? error.message : 'No se pudo buscar.' })
+      if (!current.signal.aborted) setState({ status: 'error', message: error instanceof Error ? error.message : 'No se pudo buscar.' })
     }
   }
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    void search(idea)
+  }
+
+  // Un pedido de afuera (barrio y grupo elegidos en "Empezar"): busca solo. Sólo depende del número del pedido.
+  const requested = searchRequest?.n
+  useEffect(() => {
+    if (requested === undefined || !searchRequest) return
+    void search(searchRequest.idea)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requested])
+
+  useEffect(() => () => controller.current?.abort(), [])
 
   const all = state.status === 'ready' ? state.candidates : null
   const visible = useMemo(() => (all ? sortCandidates(all, order).filter((candidate) => !hideAdded || !added.has(candidate.id)) : []), [all, order, hideAdded, added])
   const hiddenAdded = all ? all.filter((candidate) => added.has(candidate.id)).length : 0
   const page = visible.slice(0, shownCount)
+  // Los elegidos que todavía no están en la guía, en el orden en que se muestran.
+  const toAdd = visible.filter((candidate) => selected.has(candidate.id) && !added.has(candidate.id))
+  const selectable = page.filter((candidate) => !added.has(candidate.id))
+  const allShownSelected = selectable.length > 0 && selectable.every((candidate) => selected.has(candidate.id))
+
+  const toggle = (id: string, on: boolean) =>
+    setSelected((current) => {
+      const next = new Set(current)
+      if (on) next.add(id)
+      else next.delete(id)
+      return next
+    })
+  const toggleShown = () =>
+    setSelected((current) => {
+      const next = new Set(current)
+      for (const candidate of selectable) {
+        if (allShownSelected) next.delete(candidate.id)
+        else next.add(candidate.id)
+      }
+      return next
+    })
+  const addSelected = () => {
+    onAddMany(toAdd)
+    setSelected(new Set())
+  }
 
   return (
     <section aria-labelledby="guide-candidates-title" className="grid gap-4 rounded-xl border bg-background p-5">
@@ -65,7 +121,7 @@ export function GuideCandidates({ idea, onIdea, neighborhoodId, group, added, on
         <h4 id="guide-candidates-title" className="font-semibold">Buscar candidatos</h4>
         <span className="text-xs text-muted-foreground">Con la búsqueda de la app, en {scope} y en el grupo de la guía.</span>
       </div>
-      <form className="flex flex-wrap gap-2" onSubmit={(event) => void search(event)}>
+      <form className={hideIdea ? 'hidden' : 'flex flex-wrap gap-2'} onSubmit={submit}>
         <label className="min-w-64 flex-1">
           <span className="sr-only">Idea</span>
           <Input value={idea} onChange={(event) => onIdea(event.target.value)} placeholder="Idea: cafés tranquilos para trabajar" maxLength={200} />
@@ -97,6 +153,22 @@ export function GuideCandidates({ idea, onIdea, neighborhoodId, group, added, on
               <option value="prominence">popularidad</option>
             </select>
           </label>
+          {neighborhoodId && (
+            <span className="text-muted-foreground tabular-nums">
+              Elegidos: {added.size} · recomendado {RECOMMENDED_NEIGHBORHOOD_PLACES}
+            </span>
+          )}
+        </div>
+      )}
+      {state.status === 'ready' && selectable.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" size="sm" variant="ghost" onClick={toggleShown}>
+            {allShownSelected ? 'Ninguno de los mostrados' : 'Elegir todos los mostrados'}
+          </Button>
+          <Button type="button" size="sm" onClick={addSelected} disabled={toAdd.length === 0}>
+            <Plus aria-hidden="true" />
+            Agregar seleccionados ({toAdd.length})
+          </Button>
         </div>
       )}
       {state.status === 'ready' && state.candidates.length > 0 && visible.length === 0 && <p className="text-sm text-muted-foreground">Ya agregaste todos.</p>}
@@ -106,6 +178,14 @@ export function GuideCandidates({ idea, onIdea, neighborhoodId, group, added, on
             const inGuide = added.has(candidate.id)
             return (
               <li key={candidate.id} className={`flex gap-3 rounded-lg border p-3 ${inGuide ? 'bg-muted/50' : ''}`}>
+                <input
+                  type="checkbox"
+                  className="mt-1 size-4 shrink-0 accent-primary"
+                  checked={inGuide || selected.has(candidate.id)}
+                  disabled={inGuide}
+                  onChange={(event) => toggle(candidate.id, event.target.checked)}
+                  aria-label={inGuide ? `${candidate.name} ya está en la guía` : `Elegir ${candidate.name}`}
+                />
                 <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-white text-xl" style={candidate.logoBgColor ? { backgroundColor: candidate.logoBgColor } : undefined}>
                   {candidate.logoUrl ? <img src={candidate.logoUrl} alt="" className="size-full object-contain" loading="lazy" /> : <PlaceIcon category={candidate.iconCategory as IconCategory | null} />}
                 </div>

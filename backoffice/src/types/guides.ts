@@ -16,6 +16,8 @@ export type GuideSummary = {
   title: string
   status: GuideStatus
   featured: boolean
+  /** El color de la franja de la tarjeta (para elegir uno distinto en una guía nueva del mismo barrio). */
+  color: string
   placeCount: number
   publishedAt: string | null
   contentUpdatedAt: string

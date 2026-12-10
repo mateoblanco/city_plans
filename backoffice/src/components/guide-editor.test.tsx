@@ -346,3 +346,76 @@ describe('GuideEditor › Generar todo', () => {
     expect(screen.getByText('Agregá al menos 4 lugares para generar todo.')).toBeInTheDocument()
   })
 })
+
+describe('GuideEditor › guía nueva desde barrio + tipo', () => {
+  const candidate = (n: number) => ({ id: id(n), name: `Lugar ${n}`, neighborhood: 'POCITOS', categories: ['restaurant'], iconCategory: null, logoUrl: null, logoBgColor: null, reasons: [], tags: [], description: null, prominence: null })
+  const names = (list: HTMLElement) => within(list).getAllByRole('listitem').map((item) => item.querySelector('.font-medium')?.textContent)
+  const others = [
+    { id: 'a', slug: 'a', city: 'montevideo', neighborhoodId: 'POCITOS', group: 'cafes', title: 'Cafés', status: 'published', featured: false, color: '#FF8E00', placeCount: 5, publishedAt: null, contentUpdatedAt: '2026-11-19T00:00:00Z', warnings: [] },
+    { id: 'b', slug: 'b', city: 'montevideo', neighborhoodId: 'CORDON', group: 'bars', title: 'Bares', status: 'published', featured: false, color: '#FF5C00', placeCount: 5, publishedAt: null, contentUpdatedAt: '2026-11-19T00:00:00Z', warnings: [] },
+  ]
+
+  it('elegir el barrio carga la idea, elige un color que no usa el barrio y busca solo; se agregan varios de una vez', async () => {
+    const fetch = stub((url) => {
+      if (url === '/api/guides') return json({ guides: others, neighborhoods: ['POCITOS', 'CORDON'] })
+      if (url === '/api/guides/candidates') return json({ candidates: [1, 2, 3, 4, 5].map(candidate), total: 5, notices: [] })
+    })
+    render(<GuideEditor guideId={null} onBack={() => {}} />)
+    const start = await screen.findByRole('region', { name: 'Empezar' })
+    // Barrio y grupo van arriba, no en el formulario.
+    expect(within(screen.getByRole('region', { name: 'Datos de la guía' })).queryByLabelText('Barrio')).not.toBeInTheDocument()
+    await waitFor(() => expect(fetch.mock.calls.some(([url]) => String(url) === '/api/guides')).toBe(true))
+    await userEvent.selectOptions(within(start).getByLabelText('Barrio'), 'POCITOS')
+
+    expect(within(start).getByLabelText('Idea (opcional)')).toHaveValue('dónde comer en Pocitos')
+    const list = await within(start).findByRole('list', { name: 'Candidatos' })
+    expect(bodyOf(fetch, '/api/guides/candidates')).toEqual({ idea: 'dónde comer en Pocitos', neighborhoodId: 'POCITOS', group: 'eat' })
+    // Pocitos ya usa naranja: el de la nueva es de otra familia.
+    expect(screen.getByRole('radio', { name: 'Naranja rojizo 1' })).toBeChecked()
+    expect(within(start).getByText('Elegidos: 0 · recomendado 15 a 20')).toBeInTheDocument()
+
+    await userEvent.click(within(list).getByRole('checkbox', { name: 'Elegir Lugar 3' }))
+    await userEvent.click(within(list).getByRole('checkbox', { name: 'Elegir Lugar 1' }))
+    await userEvent.click(within(start).getByRole('button', { name: 'Agregar seleccionados (2)' }))
+    expect(names(screen.getByRole('list', { name: 'Lugares de la guía' }))).toEqual(['Lugar 1', 'Lugar 3'])
+    expect(within(start).getByText('Elegidos: 2 · recomendado 15 a 20')).toBeInTheDocument()
+
+    await userEvent.click(within(start).getByRole('button', { name: 'Elegir todos los mostrados' }))
+    await userEvent.click(within(start).getByRole('button', { name: 'Agregar seleccionados (3)' }))
+    expect(names(screen.getByRole('list', { name: 'Lugares de la guía' }))).toEqual(['Lugar 1', 'Lugar 3', 'Lugar 2', 'Lugar 4', 'Lugar 5'])
+  })
+
+  it('cambiar el grupo cambia la idea automática; una idea escrita a mano se respeta', async () => {
+    const fetch = stub((url) => {
+      if (url === '/api/guides') return json({ guides: [], neighborhoods: [] })
+      if (url === '/api/guides/candidates') return json({ candidates: [], total: 0, notices: [] })
+    })
+    render(<GuideEditor guideId={null} onBack={() => {}} />)
+    const start = await screen.findByRole('region', { name: 'Empezar' })
+    await userEvent.selectOptions(within(start).getByLabelText('Barrio'), 'POCITOS')
+    await userEvent.selectOptions(within(start).getByLabelText('Grupo'), 'bars')
+    expect(within(start).getByLabelText('Idea (opcional)')).toHaveValue('dónde tomar algo en Pocitos')
+    const idea = within(start).getByLabelText('Idea (opcional)')
+    await userEvent.clear(idea)
+    await userEvent.type(idea, 'bares con terraza')
+    await userEvent.selectOptions(within(start).getByLabelText('Barrio'), 'CORDON')
+    expect(idea).toHaveValue('bares con terraza')
+    await waitFor(() => {
+      const last = fetch.mock.calls.filter(([url]) => String(url) === '/api/guides/candidates').at(-1)!
+      expect(JSON.parse(String((last[1] as RequestInit).body))).toEqual({ idea: 'bares con terraza', neighborhoodId: 'CORDON', group: 'bars' })
+    })
+  })
+
+  it('un color elegido a mano no se cambia al cambiar de barrio', async () => {
+    stub((url) => {
+      if (url === '/api/guides') return json({ guides: others, neighborhoods: [] })
+      if (url === '/api/guides/candidates') return json({ candidates: [], total: 0, notices: [] })
+    })
+    render(<GuideEditor guideId={null} onBack={() => {}} />)
+    const start = await screen.findByRole('region', { name: 'Empezar' })
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Naranja 1' })).toBeChecked())
+    await userEvent.click(screen.getByRole('radio', { name: 'Violeta 1' }))
+    await userEvent.selectOptions(within(start).getByLabelText('Barrio'), 'POCITOS')
+    expect(screen.getByRole('radio', { name: 'Violeta 1' })).toBeChecked()
+  })
+})

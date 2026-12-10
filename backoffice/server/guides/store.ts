@@ -79,7 +79,7 @@ const iso = (column: string) => `to_char(${column} at time zone 'UTC', 'YYYY-MM-
 
 const LIST_SQL = `
   select g.id::text as id, g.slug, g.city, g.neighborhood_id as "neighborhoodId", g."group" as "group", g.title, g.status,
-    g.featured, ${iso('g.published_at')} as "publishedAt", ${iso('g.content_updated_at')} as "contentUpdatedAt",
+    g.featured, g.color, ${iso('g.published_at')} as "publishedAt", ${iso('g.content_updated_at')} as "contentUpdatedAt",
     count(gp.place_id)::int as "placeCount",
     coalesce(array_agg(p.name order by gp.position) filter (where p.status <> 'published'), '{}') as "unpublishedPlaces"
   from guides g

@@ -231,7 +231,7 @@ describe('API de guías', () => {
 
 describe('filtros y cambios de contenido', () => {
   const summary = (overrides: Partial<GuideSummary>): GuideSummary => ({
-    id: 'x', slug: 's', city: 'montevideo', neighborhoodId: 'CORDON', group: 'cafes', title: 't', status: 'draft', featured: false,
+    id: 'x', slug: 's', city: 'montevideo', neighborhoodId: 'CORDON', group: 'cafes', title: 't', status: 'draft', featured: false, color: '#FF8E00',
     placeCount: 4, publishedAt: null, contentUpdatedAt: '2026-11-19T00:00:00Z', warnings: [], ...overrides,
   })
 
