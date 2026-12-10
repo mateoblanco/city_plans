@@ -2,7 +2,11 @@ import { randomUUID } from 'node:crypto'
 import type { NeonQueryFunction } from '@neondatabase/serverless'
 import { STALE_AFTER_MONTHS, type GuideCity, type GuideStatus } from '../../src/data/guides.ts'
 import type { GuideDetail, GuideInput, GuideIntro, GuidePlaceDetail, GuideSummary, GuideWarning } from '../../src/types/guides.ts'
-import type { CandidateExtra } from './candidates.ts'
+import { INTENTS } from '../../../shared/intents.ts'
+import type { GuideGroup } from '../../src/data/guides.ts'
+import type { GuideCandidate } from '../../src/types/guides.ts'
+import { logoUrl } from '../providers/logo-storage.ts'
+import { intentMatchSql, type CandidateExtra } from './candidates.ts'
 import type { PlacePromptRow } from './prompts.ts'
 
 /**
@@ -41,6 +45,8 @@ export type GuidesStore = {
   placesForPrompt(ids: string[]): Promise<PlacePromptRow[]>
   /** Tags y descripción para los candidatos de la búsqueda. */
   candidateExtras(ids: string[]): Promise<CandidateExtra[]>
+  /** Todos los publicados del barrio (null: la ciudad) que son del grupo (el match de su intención), por popularidad. */
+  groupPlaces(neighborhoodId: string | null, group: GuideGroup): Promise<Omit<GuideCandidate, 'fromIdea'>[]>
   /** Para la intro de un barrio (id) o de la ciudad (null): sus guías publicadas y los tipos y tags de sus lugares publicados. */
   areaData(neighborhoodId: string | null): Promise<AreaData>
   /**
@@ -227,6 +233,19 @@ export function sqlGuidesStore(db: SqlRunner): GuidesStore {
     async candidateExtras(ids) {
       if (ids.length === 0) return []
       return (await db.query(`select id::text as id, tags, description_es as "descriptionEs", prominence::float8 as prominence from places where id::text = any($1::text[])`, [ids])) as CandidateExtra[]
+    },
+
+    async groupPlaces(neighborhoodId, group) {
+      const match = intentMatchSql(INTENTS[group].match, 2)
+      const rows = (await db.query(
+        `select id::text as id, name, neighborhood_id as neighborhood, categories, icon_category as "iconCategory",
+           logo_key as "logoKey", logo_bg_color as "logoBgColor", tags, description_es as description, prominence::float8 as prominence
+         from places
+         where status = 'published' and ($1::text is null or neighborhood_id = $1) and ${match.sql}
+         order by prominence desc nulls last, name`,
+        [neighborhoodId, ...match.params],
+      )) as (Omit<GuideCandidate, 'fromIdea' | 'logoUrl' | 'reasons'> & { logoKey: string | null })[]
+      return rows.map(({ logoKey, ...row }) => ({ ...row, neighborhood: row.neighborhood ?? '', logoUrl: logoUrl(logoKey), reasons: [] }))
     },
 
     async areaData(neighborhoodId) {

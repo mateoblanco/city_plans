@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Check, Plus, Search } from 'lucide-react'
 import { PlaceIcon } from '@/components/place-icon'
 import { Button } from '@/components/ui/button'
@@ -16,7 +16,7 @@ const DESCRIPTION_MAX = 160
 
 const short = (text: string | null) => (!text ? null : text.length <= DESCRIPTION_MAX ? text : `${text.slice(0, DESCRIPTION_MAX - 1).replace(/\s+\S*$/, '')}…`)
 
-type State = { status: 'idle' } | { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; candidates: GuideCandidate[]; total: number; notices: string[]; scope: string }
+type State = { status: 'idle' } | { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; candidates: GuideCandidate[]; total: number; ideaCount: number; notices: string[]; scope: string }
 
 /** Lo recomendado para una guía de barrio. */
 export const RECOMMENDED_NEIGHBORHOOD_PLACES = '15 a 20'
@@ -63,8 +63,8 @@ export function GuideCandidates({ idea, onIdea, neighborhoodId, group, added, on
     setShownCount(CANDIDATES_PAGE)
     setSelected(new Set())
     try {
-      const { candidates, total, notices } = await searchGuideCandidates(text.trim(), neighborhoodId, group, current.signal)
-      if (!current.signal.aborted) setState({ status: 'ready', candidates, total, notices, scope })
+      const { candidates, total, ideaCount, notices } = await searchGuideCandidates(text.trim(), neighborhoodId, group, current.signal)
+      if (!current.signal.aborted) setState({ status: 'ready', candidates, total, ideaCount, notices, scope })
     } catch (error) {
       if (!current.signal.aborted) setState({ status: 'error', message: error instanceof Error ? error.message : 'No se pudo buscar.' })
     }
@@ -89,6 +89,8 @@ export function GuideCandidates({ idea, onIdea, neighborhoodId, group, added, on
   const visible = useMemo(() => (all ? sortCandidates(all, order).filter((candidate) => !hideAdded || !added.has(candidate.id)) : []), [all, order, hideAdded, added])
   const hiddenAdded = all ? all.filter((candidate) => added.has(candidate.id)).length : 0
   const page = visible.slice(0, shownCount)
+  // En el orden por relevancia, los de la idea van primero: una línea separa los demás del barrio y el tipo.
+  const firstOther = order === 'relevance' ? page.findIndex((candidate) => !candidate.fromIdea) : -1
   // Los elegidos que todavía no están en la guía, en el orden en que se muestran.
   const toAdd = visible.filter((candidate) => selected.has(candidate.id) && !added.has(candidate.id))
   const selectable = page.filter((candidate) => !added.has(candidate.id))
@@ -119,7 +121,7 @@ export function GuideCandidates({ idea, onIdea, neighborhoodId, group, added, on
     <section aria-labelledby="guide-candidates-title" className="grid gap-4 rounded-xl border bg-background p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h4 id="guide-candidates-title" className="font-semibold">Buscar candidatos</h4>
-        <span className="text-xs text-muted-foreground">Con la búsqueda de la app, en {scope} y en el grupo de la guía.</span>
+        <span className="text-xs text-muted-foreground">Primero lo que encuentra la búsqueda de la app; después, todos los demás en {scope} del grupo de la guía.</span>
       </div>
       <form className={hideIdea ? 'hidden' : 'flex flex-wrap gap-2'} onSubmit={submit}>
         <label className="min-w-64 flex-1">
@@ -135,12 +137,12 @@ export function GuideCandidates({ idea, onIdea, neighborhoodId, group, added, on
       {state.status === 'loading' && <p className="text-sm text-muted-foreground" aria-live="polite">Buscando en la app…</p>}
       {state.status === 'error' && <p className="text-sm text-destructive" role="alert">{state.message}</p>}
       {state.status === 'ready' && state.notices.map((notice) => <p key={notice} className="text-xs text-muted-foreground">{notice}</p>)}
-      {state.status === 'ready' && state.candidates.length === 0 && <p className="text-sm text-muted-foreground">Ningún lugar para esa idea en {state.scope}.</p>}
+      {state.status === 'ready' && state.candidates.length === 0 && <p className="text-sm text-muted-foreground">Ningún lugar publicado de ese grupo en {state.scope}.</p>}
       {state.status === 'ready' && state.candidates.length > 0 && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
           <p className="font-medium" aria-live="polite">
             {state.total === 1 ? '1 lugar' : `${state.total} lugares`}
-            {state.total > state.candidates.length && <span className="font-normal text-muted-foreground"> (se muestran los primeros {state.candidates.length}: afiná la idea o elegí un barrio)</span>}
+            <span className="font-normal text-muted-foreground"> · {state.ideaCount} por la idea</span>
           </p>
           <label className="inline-flex items-center gap-1.5">
             <input type="checkbox" className="size-4 accent-primary" checked={hideAdded} onChange={(event) => setHideAdded(event.target.checked)} />
@@ -174,10 +176,16 @@ export function GuideCandidates({ idea, onIdea, neighborhoodId, group, added, on
       {state.status === 'ready' && state.candidates.length > 0 && visible.length === 0 && <p className="text-sm text-muted-foreground">Ya agregaste todos.</p>}
       {state.status === 'ready' && visible.length > 0 && (
         <ul aria-label="Candidatos" className="grid gap-2 md:grid-cols-2">
-          {page.map((candidate) => {
+          {page.map((candidate, index) => {
             const inGuide = added.has(candidate.id)
             return (
-              <li key={candidate.id} className={`flex gap-3 rounded-lg border p-3 ${inGuide ? 'bg-muted/50' : ''}`}>
+              <Fragment key={candidate.id}>
+              {index === firstOther && (
+                <li role="presentation" className="pt-2 text-xs font-medium text-muted-foreground md:col-span-2">
+                  Otros en {state.scope} que no coinciden tanto con la idea, por popularidad
+                </li>
+              )}
+              <li className={`flex gap-3 rounded-lg border p-3 ${inGuide ? 'bg-muted/50' : ''}`}>
                 <input
                   type="checkbox"
                   className="mt-1 size-4 shrink-0 accent-primary"
@@ -222,6 +230,7 @@ export function GuideCandidates({ idea, onIdea, neighborhoodId, group, added, on
                   {candidate.reasons.length > 0 && <p className="text-xs"><span className="font-medium">Por qué apareció:</span> {candidate.reasons.join(' · ')}</p>}
                 </div>
               </li>
+              </Fragment>
             )
           })}
         </ul>

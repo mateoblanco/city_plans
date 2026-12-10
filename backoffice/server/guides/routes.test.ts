@@ -71,6 +71,7 @@ function memoryStore() {
     },
     placesForPrompt: async () => [],
     candidateExtras: async () => [],
+    groupPlaces: async () => [],
     areaData: async () => ({ guides: [], categories: [], tags: [], placeCount: 0 }),
     neighborhoodGuideCounts: async () => ({ CORDON: 2 }),
     remove: async (id) => {

@@ -278,7 +278,7 @@ export function registerGuideRoutes(app: Hono, store: GuidesStore | undefined, p
     const body = candidateSchema.safeParse(await context.req.json().catch(() => null))
     if (!body.success) return context.json(apiError('VALIDATION_ERROR', 'Escribí una idea de 2 a 200 caracteres.'), 400)
     try {
-      const result = await findCandidates(body.data, { appUrl: preview.appUrl, extras: (ids) => store.candidateExtras(ids), fetch: preview.fetch })
+      const result = await findCandidates(body.data, { appUrl: preview.appUrl, extras: (ids) => store.candidateExtras(ids), rest: (id, group) => store.groupPlaces(id, group), fetch: preview.fetch })
       context.header('Cache-Control', 'no-store')
       return context.json(result)
     } catch (error) {

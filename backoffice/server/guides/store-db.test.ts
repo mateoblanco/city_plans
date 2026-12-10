@@ -36,7 +36,8 @@ beforeEach(async () => {
       located_in text, categories text[] not null default '{}', tags text[] not null default '{}', signature text[] not null default '{}',
       dishes text[] not null default '{}', description_es text, highlights jsonb not null default '[]', style text,
       diet_vegan text, diet_vegetarian text, diet_gluten_free text, price text default 'moderate', hours jsonb, instagram text,
-      website text, ig_followers integer, google_place_id text);
+      website text, ig_followers integer, google_place_id text, icon_category text, logo_key text, logo_bg_color text,
+      prominence numeric, featured boolean not null default false);
     insert into places values
       ('${ids[0]}', 'Inocencio', 'inocencio', 'published', 'CORDON'),
       ('${ids[1]}', 'Sauco', 'sauco', 'published', 'CORDON'),
@@ -201,5 +202,22 @@ describe('guías en Postgres (0027)', () => {
     // Los lugares de places no se tocan.
     expect((await pg.query(`select count(*)::int as n from places`)).rows[0]).toEqual({ n: 5 })
     expect(await store.remove(id)).toBe('not_found')
+  })
+})
+
+describe('candidatos: todos los del barrio y el tipo', () => {
+  it('sólo publicados del barrio que cumplen el match de la intención, por popularidad', async () => {
+    await pg.exec(`
+      update places set categories = '{cafe}', prominence = 0.2 where name = 'Inocencio';
+      update places set categories = '{restaurant}', prominence = 0.9, logo_key = 'sauco.webp' where name = 'Sauco';
+      update places set categories = '{bar}', tags = '{pizza}', prominence = 0.5 where name = 'Escaramuza';
+      update places set categories = '{bar}', tags = '{cocktails}' where name = 'Culto';
+      update places set categories = '{restaurant}', status = 'draft' where name = 'Necio';
+      insert into places (id, name, slug, status, neighborhood_id, categories) values
+        ('00000000-0000-4000-8000-000000000009', 'Lejos', 'lejos', 'published', 'POCITOS', '{grill}');`)
+    const cordon = await store.groupPlaces('CORDON', 'eat')
+    expect(cordon.map((place) => place.name)).toEqual(['Sauco', 'Escaramuza'])
+    expect(cordon[0]).toMatchObject({ neighborhood: 'CORDON', categories: ['restaurant'], prominence: 0.9, reasons: [] })
+    expect((await store.groupPlaces(null, 'eat')).map((place) => place.name)).toEqual(['Sauco', 'Escaramuza', 'Lejos'])
   })
 })

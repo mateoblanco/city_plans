@@ -34,13 +34,13 @@ afterEach(() => {
 })
 
 describe('GuideEditor › candidatos desde una idea', () => {
-  const candidate = (n: number, prominence: number | null = null) => ({ id: id(n), name: `Lugar ${n}`, neighborhood: 'CORDON', categories: ['cafe'], iconCategory: 'coffee', logoUrl: null, logoBgColor: null, reasons: ['Para trabajar'], tags: ['work'], description: 'Un café tranquilo.', prominence })
+  const candidate = (n: number, prominence: number | null = null, fromIdea = true) => ({ id: id(n), name: `Lugar ${n}`, neighborhood: 'CORDON', categories: ['cafe'], iconCategory: 'coffee', logoUrl: null, logoBgColor: null, reasons: ['Para trabajar'], tags: ['work'], description: 'Un café tranquilo.', prominence, fromIdea })
   const names = (list: HTMLElement) => within(list).getAllByRole('listitem').map((item) => item.querySelector('.font-medium')?.textContent)
 
   it('busca con el barrio y el grupo de la guía, esconde los que ya están (o los marca) y agregar suma al final', async () => {
     const fetch = stub((url) => {
       if (url === '/api/guides/g1') return json({ guide: detail() })
-      if (url === '/api/guides/candidates') return json({ candidates: [candidate(2), candidate(3), candidate(4)], total: 3, notices: [] })
+      if (url === '/api/guides/candidates') return json({ candidates: [candidate(2), candidate(3), candidate(4)], total: 3, ideaCount: 3, notices: [] })
     })
     render(<GuideEditor guideId="g1" onBack={() => {}} />)
     await userEvent.type(await screen.findByPlaceholderText(/Idea: cafés tranquilos/), 'cafés tranquilos para trabajar')
@@ -61,23 +61,27 @@ describe('GuideEditor › candidatos desde una idea', () => {
     expect(within(all).getAllByText('En la guía')).toHaveLength(2)
   })
 
-  it('todos de a 30 con "Mostrar más", y ordenados por popularidad si se elige', async () => {
-    const many = Array.from({ length: 45 }, (_, i) => candidate(i + 3, i === 40 ? 0.9 : 0.1))
+  it('los de la idea y después los demás del barrio, de a 30 con "Mostrar más", y ordenados por popularidad si se elige', async () => {
+    const many = Array.from({ length: 45 }, (_, i) => candidate(i + 3, i === 40 ? 0.9 : 0.1, i < 20))
     stub((url) => {
       if (url === '/api/guides/g1') return json({ guide: detail() })
-      if (url === '/api/guides/candidates') return json({ candidates: many, total: 45, notices: [] })
+      if (url === '/api/guides/candidates') return json({ candidates: many, total: 45, ideaCount: 20, notices: [] })
     })
     render(<GuideEditor guideId="g1" onBack={() => {}} />)
     await userEvent.type(await screen.findByPlaceholderText(/Idea: cafés tranquilos/), 'cafés')
     await userEvent.click(screen.getByRole('button', { name: 'Buscar lugares' }))
     const list = await screen.findByRole('list', { name: 'Candidatos' })
     expect(screen.getByText('45 lugares')).toBeInTheDocument()
+    expect(screen.getByText('· 20 por la idea')).toBeInTheDocument()
     expect(within(list).getAllByRole('listitem')).toHaveLength(30)
+    expect(names(list)[20]).toBe('Lugar 23')
+    expect(within(list).getByText('Otros en Cordón que no coinciden tanto con la idea, por popularidad')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Mostrar más (15)' }))
     expect(within(screen.getByRole('list', { name: 'Candidatos' })).getAllByRole('listitem')).toHaveLength(45)
     expect(screen.queryByRole('button', { name: /Mostrar más/ })).not.toBeInTheDocument()
     await userEvent.selectOptions(screen.getByRole('combobox', { name: /Ordenar/ }), 'prominence')
     expect(names(screen.getByRole('list', { name: 'Candidatos' }))[0]).toBe('Lugar 43')
+    expect(screen.queryByText(/no coinciden tanto con la idea/)).not.toBeInTheDocument()
   })
 })
 
@@ -358,7 +362,7 @@ describe('GuideEditor › guía nueva desde barrio + tipo', () => {
   it('elegir el barrio carga la idea, elige un color que no usa el barrio y busca solo; se agregan varios de una vez', async () => {
     const fetch = stub((url) => {
       if (url === '/api/guides') return json({ guides: others, neighborhoods: ['POCITOS', 'CORDON'] })
-      if (url === '/api/guides/candidates') return json({ candidates: [1, 2, 3, 4, 5].map(candidate), total: 5, notices: [] })
+      if (url === '/api/guides/candidates') return json({ candidates: [1, 2, 3, 4, 5].map(candidate), total: 5, ideaCount: 5, notices: [] })
     })
     render(<GuideEditor guideId={null} onBack={() => {}} />)
     const start = await screen.findByRole('region', { name: 'Empezar' })
@@ -388,7 +392,7 @@ describe('GuideEditor › guía nueva desde barrio + tipo', () => {
   it('cambiar el grupo cambia la idea automática; una idea escrita a mano se respeta', async () => {
     const fetch = stub((url) => {
       if (url === '/api/guides') return json({ guides: [], neighborhoods: [] })
-      if (url === '/api/guides/candidates') return json({ candidates: [], total: 0, notices: [] })
+      if (url === '/api/guides/candidates') return json({ candidates: [], total: 0, ideaCount: 0, notices: [] })
     })
     render(<GuideEditor guideId={null} onBack={() => {}} />)
     const start = await screen.findByRole('region', { name: 'Empezar' })
@@ -409,7 +413,7 @@ describe('GuideEditor › guía nueva desde barrio + tipo', () => {
   it('un color elegido a mano no se cambia al cambiar de barrio', async () => {
     stub((url) => {
       if (url === '/api/guides') return json({ guides: others, neighborhoods: [] })
-      if (url === '/api/guides/candidates') return json({ candidates: [], total: 0, notices: [] })
+      if (url === '/api/guides/candidates') return json({ candidates: [], total: 0, ideaCount: 0, notices: [] })
     })
     render(<GuideEditor guideId={null} onBack={() => {}} />)
     const start = await screen.findByRole('region', { name: 'Empezar' })

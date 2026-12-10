@@ -1,3 +1,4 @@
+import type { IntentMatch } from '../../../shared/intents.ts'
 import type { GuideGroup } from '../../src/data/guides.ts'
 import type { GuideCandidate, GuideCandidatesResponse } from '../../src/types/guides.ts'
 
@@ -7,9 +8,6 @@ import type { GuideCandidate, GuideCandidatesResponse } from '../../src/types/gu
  * persona: sin cookies (ni ubicación, ni guardados), `loc=all`, `profile=off` y sin filtro de horario. El barrio (o toda
  * la ciudad) y el grupo de la guía van como filtro e intención; el barrio nunca se relaja en el motor.
  */
-/** Tope de seguridad para una idea muy amplia y sin barrio: con barrio + grupo entran todos. El cliente los muestra de a 30. */
-export const CANDIDATES_MAX = 300
-
 export type CandidateQuery = { idea: string; neighborhoodId: string | null; group: GuideGroup }
 
 /** La URL de /api/search: q, intent = grupo, f = barrio (o nada: toda la ciudad), loc=all y profile=off. Nada más. */
@@ -33,6 +31,24 @@ type SearchResultLike = {
 
 type SearchResponseLike = { results?: SearchResultLike[]; relaxed?: { message: string }[] }
 
+/**
+ * El match de una intención (shared/intents.ts) como condición SQL sobre places, con parámetros desde `$<first>`:
+ * alguna de sus categorías, alguno de sus tags, featured, o un par "alguna categoría y algún tag". Sin nada, false.
+ */
+export function intentMatchSql(match: IntentMatch, first = 1): { sql: string; params: string[][] } {
+  const params: string[][] = []
+  const param = (values: readonly string[]) => {
+    params.push([...values])
+    return `$${first + params.length - 1}::text[]`
+  }
+  const parts: string[] = []
+  if (match.categories?.length) parts.push(`categories && ${param(match.categories)}`)
+  if (match.tags?.length) parts.push(`tags && ${param(match.tags)}`)
+  if (match.featured) parts.push('featured')
+  for (const pair of match.all ?? []) parts.push(`(categories && ${param(pair.categories)} and tags && ${param(pair.tags)})`)
+  return { sql: parts.length ? `(${parts.join(' or ')})` : 'false', params }
+}
+
 /** Lo que la búsqueda no trae y sí la base del backoffice. */
 export type CandidateExtra = { id: string; tags: string[]; descriptionEs: string | null; prominence: number | null }
 
@@ -48,12 +64,21 @@ type Fetch = (url: string, init?: RequestInit) => Promise<Response>
 
 /**
  * Busca en la app y suma tags y descripción de la base. /api/search no pagina: devuelve en `results` todos los que pasan
- * el corte por relevancia (la app los muestra de a 12 en el cliente), así que alcanza con un pedido; se toman los
- * primeros CANDIDATES_MAX (y `total`, cuántos había). "Cerca de <barrio>" (`nearby`, fuera del barrio) y "Para vos" no se usan.
+ * su corte por relevancia, así que alcanza con un pedido. Ese corte (y juntar sucursales) deja afuera lugares del barrio
+ * y el tipo: `rest` trae todos los publicados del barrio (o la ciudad) y el grupo, y los que faltan van después, por
+ * popularidad (`fromIdea: false`). Si `rest` falla, quedan los de la búsqueda con un aviso. "Cerca de <barrio>"
+ * (`nearby`, fuera del barrio) y "Para vos" no se usan.
  */
 export async function findCandidates(
   query: CandidateQuery,
-  deps: { appUrl: string | undefined; extras: (ids: string[]) => Promise<CandidateExtra[]>; fetch?: Fetch; timeoutMs?: number },
+  deps: {
+    appUrl: string | undefined
+    extras: (ids: string[]) => Promise<CandidateExtra[]>
+    /** Todos los publicados del barrio (null: la ciudad) y el grupo, por popularidad. */
+    rest: (neighborhoodId: string | null, group: GuideGroup) => Promise<Omit<GuideCandidate, 'fromIdea'>[]>
+    fetch?: Fetch
+    timeoutMs?: number
+  },
 ): Promise<GuideCandidatesResponse> {
   const appUrl = deps.appUrl?.trim()
   if (!appUrl) throw new CandidatesError(503, 'Falta configurar APP_URL en .env.local (la URL de la app, para usar su búsqueda).')
@@ -67,10 +92,18 @@ export async function findCandidates(
     const detail = error instanceof Error ? error.message : String(error)
     throw new CandidatesError(502, `No se pudo buscar en la app (¿está corriendo en ${appUrl}?): ${detail}`)
   }
-  const all = data.results ?? []
-  const results = all.slice(0, CANDIDATES_MAX)
-  const extras = new Map((await deps.extras(results.map((result) => result.id))).map((extra) => [extra.id, extra]))
-  const candidates: GuideCandidate[] = results.map((result) => ({
+  const results = data.results ?? []
+  const notices = (data.relaxed ?? []).map((notice) => notice.message)
+  const [extraRows, rest] = await Promise.all([
+    deps.extras(results.map((result) => result.id)),
+    deps.rest(query.neighborhoodId, query.group).catch((error: unknown) => {
+      console.error('guide_candidates_rest_error', error)
+      notices.push('No se pudieron sumar los demás lugares del barrio y el tipo: se muestran sólo los de la idea.')
+      return []
+    }),
+  ])
+  const extras = new Map(extraRows.map((extra) => [extra.id, extra]))
+  const fromIdea: GuideCandidate[] = results.map((result) => ({
     id: result.id,
     name: result.name,
     neighborhood: result.neighborhood,
@@ -82,6 +115,10 @@ export async function findCandidates(
     tags: extras.get(result.id)?.tags ?? [],
     description: extras.get(result.id)?.descriptionEs ?? null,
     prominence: extras.get(result.id)?.prominence ?? null,
+    fromIdea: true,
   }))
-  return { candidates, total: all.length, notices: (data.relaxed ?? []).map((notice) => notice.message) }
+  const seen = new Set(fromIdea.map((candidate) => candidate.id))
+  const others = rest.filter((place) => !seen.has(place.id)).map((place) => ({ ...place, fromIdea: false }))
+  const candidates = [...fromIdea, ...others]
+  return { candidates, total: candidates.length, ideaCount: fromIdea.length, notices }
 }

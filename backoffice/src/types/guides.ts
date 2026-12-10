@@ -117,12 +117,16 @@ export type GuideCandidate = {
   description: string | null
   /** Popularidad (0 a 1) de la base, para ordenar por popularidad. */
   prominence: number | null
+  /** true: lo trajo la búsqueda por la idea; false: es otro del barrio y el tipo que la búsqueda dejó afuera. */
+  fromIdea: boolean
 }
 
 export type GuideCandidatesResponse = {
   candidates: GuideCandidate[]
-  /** Cuántos devolvió la búsqueda (antes del tope de seguridad). */
+  /** Todos los candidatos: los de la idea y los demás del barrio y el tipo. */
   total: number
+  /** Cuántos trajo la búsqueda por la idea (van primero). */
+  ideaCount: number
   /** Avisos de la búsqueda (lo que relajó). */
   notices: string[]
 }
