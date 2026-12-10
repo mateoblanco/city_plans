@@ -99,11 +99,24 @@ describe('formato de título, intro y textos de lugares', () => {
     await expect(guideGenerator({ call: call({ title: 'Bares para una primera cita' }) }).title(draft() as never, ROWS)).rejects.toMatchObject({ code: 'AI_INVALID_OUTPUT' })
   })
 
-  it('intro: 2 o 3 frases, sin nombrar lugares de la guía', async () => {
-    const two = await guideGenerator({ call: call({ sentences: ['Cafés tranquilos para quedarse la tarde.', 'Todos tienen mesa y wifi.'] }) }).intro(draft() as never, ROWS)
-    expect(two.value.sentences).toHaveLength(2)
-    await expect(guideGenerator({ call: call({ sentences: ['Una sola frase larga sobre el plan.'] }) }).intro(draft() as never, ROWS)).rejects.toMatchObject({ code: 'AI_INVALID_OUTPUT' })
-    await expect(guideGenerator({ call: call({ sentences: ['Desde Lugar 1 hasta el último café.', 'Todos tienen wifi.'] }) }).intro(draft() as never, ROWS)).rejects.toMatchObject({ code: 'AI_INVALID_OUTPUT' })
+  it('intro de toda la ciudad: 2 o 3 frases en un solo párrafo, sin nombrar lugares de la guía', async () => {
+    const city = { ...draft(), neighborhoodId: null }
+    const two = await guideGenerator({ call: call({ sentences: ['Cafés tranquilos para quedarse la tarde.', 'Todos tienen mesa y wifi.'] }) }).intro(city as never, ROWS)
+    expect(two.value.paragraphs).toEqual(['Cafés tranquilos para quedarse la tarde. Todos tienen mesa y wifi.'])
+    await expect(guideGenerator({ call: call({ sentences: ['Una sola frase larga sobre el plan.'] }) }).intro(city as never, ROWS)).rejects.toMatchObject({ code: 'AI_INVALID_OUTPUT' })
+    await expect(guideGenerator({ call: call({ sentences: ['Desde Lugar 1 hasta el último café.', 'Todos tienen wifi.'] }) }).intro(city as never, ROWS)).rejects.toMatchObject({ code: 'AI_INVALID_OUTPUT' })
+  })
+
+  it('intro de barrio: 1 o 2 párrafos que pueden nombrar su barrio; nunca lugares, otros barrios ni más de 900 caracteres', async () => {
+    const paragraphs = ['Para trabajar en Cordón hay cafés tranquilos con mesa y wifi.', 'Sirven para quedarse la tarde con la compu y algo rico para acompañar.']
+    const ok = await guideGenerator({ call: call({ paragraphs }) }).intro(draft() as never, ROWS)
+    expect(ok.value.paragraphs).toEqual(paragraphs)
+    const many = await guideGenerator({ call: call({ sentences: ['Cafés tranquilos para quedarse la tarde.', 'Todos tienen mesa y wifi.'] }) }).intro(draft() as never, ROWS).catch((error) => error)
+    expect(many).toMatchObject({ code: 'AI_INVALID_OUTPUT' })
+    await expect(guideGenerator({ call: call({ paragraphs: ['Para trabajar en Cordón está Lugar 1, con mesa y wifi para la tarde.'] }) }).intro(draft() as never, ROWS)).rejects.toMatchObject({ code: 'AI_INVALID_OUTPUT' })
+    await expect(guideGenerator({ call: call({ paragraphs: ['Para trabajar en Cordón, Pocitos y Centro hay cafés con mesa y wifi.'] }) }).intro(draft() as never, ROWS)).rejects.toMatchObject({ code: 'AI_INVALID_OUTPUT' })
+    const long = 'Cafés tranquilos en Cordón con mesa, wifi y lugar para quedarse toda la tarde. '.repeat(6).trim()
+    await expect(guideGenerator({ call: call({ paragraphs: [long, long] }) }).intro(draft() as never, ROWS)).rejects.toMatchObject({ code: 'AI_INVALID_OUTPUT' })
   })
 
   it('texto de un lugar: el tema repetido, una muletilla o la carta enumerada dan 422', async () => {
@@ -131,6 +144,13 @@ describe('POST /api/guides/generate', () => {
     expect(body).toMatchObject({ value: { kind: 'title', title: 'Cafés sin apuro: para laburar en Cordón' }, costUsd: 0.015 })
     expect(body.guideCostUsd).toBeCloseTo(0.115, 4)
     expect(addAiCost).toHaveBeenCalledWith('g1', 0.015)
+  })
+
+  it('intro de barrio: los párrafos llegan separados por una línea en blanco', async () => {
+    const app = createApp({ guidesStore: store().store, guidesPreview: { generator: guideGenerator({ call: call({ paragraphs: ['Para trabajar en Cordón hay cafés tranquilos con mesa y wifi.', 'Sirven para quedarse la tarde con la compu y algo para comer.'] }) }) } })
+    const response = await app.request('/api/guides/generate', post({ kind: 'intro', draft: draft() }))
+    expect(response.status).toBe(200)
+    expect((await response.json()).value).toEqual({ kind: 'intro', intro: 'Para trabajar en Cordón hay cafés tranquilos con mesa y wifi.\n\nSirven para quedarse la tarde con la compu y algo para comer.' })
   })
 
   it('sin crédito: 402 con el link para cargar', async () => {

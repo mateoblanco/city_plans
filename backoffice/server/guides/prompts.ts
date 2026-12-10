@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { groupOf, label } from '../../src/data/tags.ts'
 import { neighborhoodDisplayName } from '../../src/data/neighborhood-names.ts'
 import { SEO_DESCRIPTION_MAX } from '../../src/data/guides.ts'
+import { targetSearch } from '../../src/data/guide-search.ts'
 import { INTENTS } from '../../../shared/intents.ts'
 
 /**
@@ -167,7 +168,7 @@ const placesList = (places: PlaceFacts[]) => places.map((facts, index) => `Lugar
 
 export const TITLE_MAX = 80
 export const SEO_TITLE_MAX = 60
-export const INTRO_MAX = 700
+export const INTRO_MAX = 900
 export const PLACE_TEXT_MAX = 320
 
 /** Los pedidos, cada uno con su schema (el texto se valida además en código: generate.ts). */
@@ -177,8 +178,16 @@ export const TITLE_FORMULA = /^[^:]{3,}: [^:]{3,}$/
 export const SCHEMAS = {
   title: z.object({ title: z.string().min(3).max(TITLE_MAX).regex(TITLE_FORMULA, 'El título tiene que ser "Gancho: descripción".') }),
   seo: z.object({ seoTitle: z.string().min(10).max(SEO_TITLE_MAX), seoDescription: z.string().min(50).max(SEO_DESCRIPTION_MAX) }),
-  // 2 o 3 frases, una por ítem: el schema cuenta las frases.
+  // Guía de toda la ciudad: 2 o 3 frases, una por ítem (el schema cuenta las frases).
   intro: z.object({ sentences: z.array(z.string().min(15).max(260)).min(2).max(3) }),
+  // Guía de barrio: 2 párrafos cortos (el modelo puede dar 1), en total hasta INTRO_MAX.
+  introParagraphs: z.object({
+    paragraphs: z
+      .array(z.string().min(40).max(500))
+      .min(1)
+      .max(2)
+      .refine((paragraphs) => paragraphs.join('\n\n').length <= INTRO_MAX, `La introducción tiene que tener hasta ${INTRO_MAX} caracteres.`),
+  }),
   place: z.object({ text: z.string().min(10).max(PLACE_TEXT_MAX) }),
   areaIntro: z.object({ paragraphs: z.array(z.string().min(20)).min(1).max(2) }),
 } as const
@@ -187,12 +196,46 @@ export function titlePrompt(draft: GuideDraftContext, places: PlaceFacts[]) {
   return `${guideHeader(draft)}\n\nLos lugares de la guía:\n\n${placesList(places)}\n\nEscribí el título visible de la guía con la fórmula "Gancho: descripción" (como los ejemplos de la guía de estilo): un gancho corto con el plan, dos puntos, y qué lugares son y para qué. Hasta ${TITLE_MAX - 10} caracteres, un solo ":".`
 }
 
+/**
+ * La búsqueda que la guía quiere ganar en Google: la idea si se escribió ("dónde comer en Pocitos", la que carga el
+ * editor al empezar desde barrio + grupo) o, sin idea, la del grupo y el barrio.
+ */
+export const guideSearch = (draft: GuideDraftContext) => draft.idea.trim() || targetSearch(draft.group, draft.neighborhoodId)
+
+/** Las cocinas y tipos de lugar más comunes de la guía, sacados de los datos (para la descripción de Google). */
+export function commonKinds(places: PlaceFacts[], max = 6): string[] {
+  const counts = new Map<string, number>()
+  for (const facts of places) {
+    const kinds = new Set([...((facts.cocinas as string[] | undefined) ?? []), ...((facts.tipo as string[] | undefined) ?? [])])
+    for (const kind of kinds) counts.set(kind, (counts.get(kind) ?? 0) + 1)
+  }
+  return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'es')).slice(0, max).map(([kind]) => kind)
+}
+
+const neighborhoodName = (draft: GuideDraftContext) => (draft.neighborhoodId ? (neighborhoodDisplayName(draft.neighborhoodId) ?? draft.neighborhoodId) : null)
+
 export function seoPrompt(draft: GuideDraftContext, places: PlaceFacts[]) {
-  return `${guideHeader(draft)}\nCantidad de lugares: ${places.length}\n\nLos lugares de la guía:\n\n${placesList(places)}\n\nEscribí el título para Google (hasta ${SEO_TITLE_MAX} caracteres, sin el nombre de la app) y la descripción para Google (120 a ${SEO_DESCRIPTION_MAX} caracteres).`
+  const base = `${guideHeader(draft)}\nCantidad de lugares: ${places.length}\n\nLos lugares de la guía:\n\n${placesList(places)}\n\nEscribí el título para Google (hasta ${SEO_TITLE_MAX} caracteres, sin el nombre de la app) y la descripción para Google (120 a ${SEO_DESCRIPTION_MAX} caracteres).`
+  const barrio = neighborhoodName(draft)
+  if (!barrio) return base
+  const kinds = commonKinds(places)
+  return `${base}
+- Búsqueda objetivo: «${guideSearch(draft)}». El título para Google empieza con esa búsqueda (con mayúscula inicial y el barrio ${barrio}), seguida de ":" y un complemento corto. Ejemplo de forma: «Dónde comer en ${barrio}: …».
+- La descripción dice cuántos lugares son (${places.length}) y nombra 3 o 4 cocinas o tipos de lugar de estos datos${kinds.length > 0 ? ` (los más comunes: ${kinds.join(', ')})` : ''}.`
 }
 
 export function introPrompt(draft: GuideDraftContext, places: PlaceFacts[]) {
-  return `${guideHeader(draft)}\n\nLos lugares de la guía (sólo para que sepas de qué se trata; no los nombres):\n\n${placesList(places)}\n\nEscribí la introducción de la guía: 2 o 3 frases (una por ítem) sobre el plan, qué tienen en común estos lugares y para qué sirven. No nombres ningún lugar ni enumeres barrios.`
+  const header = `${guideHeader(draft)}\n\nLos lugares de la guía (sólo para que sepas de qué se trata; no los nombres):\n\n${placesList(places)}`
+  const barrio = neighborhoodName(draft)
+  if (!barrio) {
+    return `${header}\n\nEscribí la introducción de la guía: 2 o 3 frases (una por ítem) sobre el plan, qué tienen en común estos lugares y para qué sirven. No nombres ningún lugar ni enumeres barrios.`
+  }
+  return `${header}
+
+Escribí la introducción de la guía: 2 párrafos cortos (uno por ítem), de 2 o 3 frases cada uno, hasta ${INTRO_MAX} caracteres en total.
+- La primera frase nombra el barrio (${barrio}) y el plan con las palabras de la búsqueda «${guideSearch(draft)}» (por ejemplo, «Para comer en ${barrio} hay…»).
+- El segundo párrafo cuenta para qué momento sirve cada tipo de lugar de la guía y el rango de precio en palabras (sólo con las palabras del dato "precio"), siempre con estos datos.
+- No nombres ningún lugar, calle, plaza, zona ni otro barrio: sólo ${barrio}.`
 }
 
 /**

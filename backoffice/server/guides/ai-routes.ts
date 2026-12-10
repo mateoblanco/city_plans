@@ -139,7 +139,7 @@ async function generate(
       }
       const { value, costUsd } = await generator.intro(draft, rows)
       pay(costUsd)
-      return { kind: 'intro', intro: value.sentences.map((sentence) => sentence.trim()).join(' ') }
+      return { kind: 'intro', intro: value.paragraphs.join('\n\n') }
     }
     case 'place': {
       if (!request.draft.places.some((place) => place.placeId === request.placeId)) return context.json(apiError('VALIDATION_ERROR', 'Ese lugar no está en la guía.'), 422)

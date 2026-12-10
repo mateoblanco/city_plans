@@ -19,9 +19,10 @@ vale para la próxima, sin reiniciar. Es un primer borrador: ajustalo. Lo que es
 ## Largo de cada texto
 
 - **Título visible:** fórmula "Gancho: descripción", hasta 70 caracteres. El gancho dice el plan en pocas palabras; después de los dos puntos, qué lugares son y para qué. Un solo ":". Sin "Top N".
-- **Título para Google:** hasta 60 caracteres, con el plan y el barrio (o "Montevideo"). Sin el nombre de la app: se agrega solo.
+- **Título para Google:** hasta 60 caracteres, con el plan y el barrio (o "Montevideo"). En una guía de barrio, empieza con la búsqueda real ("Dónde comer en Pocitos: …") y la descripción dice cuántos lugares son y 3 o 4 cocinas o tipos. Sin el nombre de la app: se agrega solo.
 - **Descripción para Google:** 120 a 155 caracteres, una o dos oraciones, con la cantidad de lugares si se sabe.
-- **Introducción de la guía:** 2 o 3 frases sobre el plan: qué tienen en común estos lugares y para qué sirven. Sin nombrar lugares ni enumerar barrios.
+- **Introducción de una guía de barrio:** 2 párrafos cortos (2 o 3 frases cada uno). La primera frase dice el barrio y el plan con las palabras con que se busca ("Para comer en Pocitos hay…"). El segundo cuenta para qué momento sirve cada tipo de lugar y el rango de precio en palabras, con los datos. Sin nombrar lugares, calles, plazas, zonas ni otros barrios.
+- **Introducción de una guía de toda la ciudad:** 2 o 3 frases sobre el plan: qué tienen en común estos lugares y para qué sirven. Sin nombrar lugares ni enumerar barrios.
 - **Texto de un lugar:** 1 a 3 oraciones, hasta 320 caracteres, con lo concreto de sus datos. No repite el tema de la guía (ya está en el título). Como máximo 2 platos, los más distintivos: nunca la carta enumerada. El precio, sólo si aporta y dentro de una frase, nunca suelto al final ("Es caro."). Cada lugar arranca distinto.
 - **Introducción de barrio o de ciudad:** 1 o 2 párrafos cortos. Qué tipo de salidas hay, con lo que dicen sus lugares y guías.
 

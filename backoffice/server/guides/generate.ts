@@ -204,13 +204,21 @@ export function guideGenerator(options: { call?: GuideLlmCall; model?: string } 
       const facts = factsOf(rows)
       return run(call, model, SCHEMAS.seo, seoPrompt(draft, facts), [draft.idea, ...sourcesOf(facts)], (value) => [value.seoTitle, value.seoDescription], false)
     },
-    intro: (draft: GuideDraftContext, rows: PlacePromptRow[]) => {
+    /**
+     * La intro en párrafos. Guía de barrio: 2 párrafos cortos que arrancan con el barrio y el plan. Toda la ciudad: 2 o
+     * 3 frases, que quedan en un solo párrafo.
+     */
+    intro: async (draft: GuideDraftContext, rows: PlacePromptRow[]): Promise<Generated<{ paragraphs: string[] }>> => {
       const facts = factsOf(rows)
       const phrases = forbiddenPhrases(guideStyle())
-      return run(call, model, SCHEMAS.intro, introPrompt(draft, facts), [draft.idea, ...sourcesOf(facts)], (value) => [value.sentences.join(' ')], true, (text) => [
-        ...phraseIssues(text, phrases),
-        ...introIssues(text, rows.map((row) => row.name)),
-      ])
+      const sources = [draft.idea, ...sourcesOf(facts)]
+      const style = (text: string) => [...phraseIssues(text, phrases), ...introIssues(text, rows.map((row) => row.name))]
+      if (draft.neighborhoodId) {
+        const { value, costUsd } = await run(call, model, SCHEMAS.introParagraphs, introPrompt(draft, facts), sources, (value) => [value.paragraphs.join(' ')], true, style)
+        return { value: { paragraphs: value.paragraphs.map((paragraph) => paragraph.trim()) }, costUsd }
+      }
+      const { value, costUsd } = await run(call, model, SCHEMAS.intro, introPrompt(draft, facts), sources, (value) => [value.sentences.join(' ')], true, style)
+      return { value: { paragraphs: [value.sentences.map((sentence) => sentence.trim()).join(' ')] }, costUsd }
     },
     /** `others`: los textos que ya tiene la guía (de otros lugares), para no repetir arranques ni frases. */
     place: (draft: GuideDraftContext, row: PlacePromptRow, others: readonly string[] = []) => {

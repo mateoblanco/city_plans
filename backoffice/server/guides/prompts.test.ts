@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { factsBlock, PLACE_FACT_KEYS, placeFacts, placePrompt, systemPrompt, titlePrompt, type PlacePromptRow } from './prompts.ts'
+import { commonKinds, factsBlock, guideSearch, INTRO_MAX, introPrompt, PLACE_FACT_KEYS, placeFacts, placePrompt, SCHEMAS, seoPrompt, systemPrompt, titlePrompt, type PlacePromptRow } from './prompts.ts'
 
 /** Un lugar de prueba con TODAS las columnas de places, también las que nunca pueden llegar al modelo. */
 const FULL_ROW = {
@@ -84,5 +84,52 @@ describe('lo que llega al modelo de cada lugar', () => {
     expect(system).toMatch(/voseo/)
     expect(system).not.toMatch(/<!--|no va al modelo/)
     expect(system).toMatch(/Usá SÓLO los datos que te paso/)
+  })
+})
+
+describe('intro y Google con la búsqueda real', () => {
+  const POCITOS = { idea: 'dónde comer en Pocitos', title: '', intro: '', neighborhoodId: 'POCITOS', group: 'eat' as const }
+  const CITY = { ...POCITOS, idea: '', neighborhoodId: null }
+  const restaurant = (cuisines: string[]) => placeFacts({ ...FULL_ROW, categories: ['restaurant'], tags: cuisines })
+
+  it('la búsqueda objetivo: la idea; sin idea, la del grupo y el barrio', () => {
+    expect(guideSearch(POCITOS)).toBe('dónde comer en Pocitos')
+    expect(guideSearch({ ...POCITOS, idea: ' ' })).toBe('dónde comer en Pocitos')
+    expect(guideSearch({ ...POCITOS, idea: '', group: 'bars' })).toBe('dónde tomar algo en Pocitos')
+    expect(guideSearch(CITY)).toBe('dónde comer en Montevideo')
+  })
+
+  it('intro de barrio: 2 párrafos que arrancan con el barrio y el plan, sin zonas; toda la ciudad: 2 o 3 frases', () => {
+    const facts = [placeFacts(FULL_ROW)]
+    const barrio = introPrompt(POCITOS, facts)
+    expect(barrio).toMatch(/2 párrafos cortos/)
+    expect(barrio).toMatch(/«dónde comer en Pocitos»/)
+    expect(barrio).toMatch(/Para comer en Pocitos hay…/)
+    expect(barrio).toMatch(/No nombres ningún lugar, calle, plaza, zona ni otro barrio: sólo Pocitos/)
+    const city = introPrompt(CITY, facts)
+    expect(city).toMatch(/2 o 3 frases/)
+    expect(city).not.toMatch(/párrafos/)
+  })
+
+  it('los schemas de la intro: frases para la ciudad, 1 o 2 párrafos (hasta INTRO_MAX) para un barrio', () => {
+    expect(SCHEMAS.intro.safeParse({ sentences: ['Una frase de prueba larga.', 'Otra frase de prueba.'] }).success).toBe(true)
+    const paragraph = 'Un párrafo corto de prueba sobre dónde comer en el barrio.'
+    expect(SCHEMAS.introParagraphs.safeParse({ paragraphs: [paragraph, paragraph] }).success).toBe(true)
+    expect(SCHEMAS.introParagraphs.safeParse({ paragraphs: [paragraph, paragraph, paragraph] }).success).toBe(false)
+    const long = 'x'.repeat(460)
+    expect(SCHEMAS.introParagraphs.safeParse({ paragraphs: [long, long] }).success).toBe(false)
+    expect(INTRO_MAX).toBe(900)
+  })
+
+  it('Google, con barrio: el título empieza con la búsqueda; la descripción con la cantidad y las cocinas de los datos', () => {
+    const places = [restaurant(['italian', 'pizza']), restaurant(['italian']), restaurant(['sushi'])]
+    const kinds = commonKinds(places)
+    expect(kinds[0]).toBe('Restaurante')
+    const prompt = seoPrompt(POCITOS, places)
+    expect(prompt).toMatch(/Búsqueda objetivo: «dónde comer en Pocitos»/)
+    expect(prompt).toMatch(/«Dónde comer en Pocitos: …»/)
+    expect(prompt).toMatch(/cuántos lugares son \(3\)/)
+    expect(prompt).toContain(`los más comunes: ${kinds.join(', ')}`)
+    expect(seoPrompt(CITY, places)).not.toMatch(/Búsqueda objetivo/)
   })
 })
