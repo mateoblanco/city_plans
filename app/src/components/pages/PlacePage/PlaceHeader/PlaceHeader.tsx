@@ -30,7 +30,7 @@ const PlaceHeader = (props: Props) => {
     <div className={styles.header} data-bar={barColor ? true : undefined}>
       <div className={styles.bar} style={bar}>
         <div className={styles.content}>
-          <BackButton tone={tone} />
+          <BackButton tone={tone} placeId={props.placeId} slug={props.slug} />
         </div>
       </div>
       <div className={styles.content}>

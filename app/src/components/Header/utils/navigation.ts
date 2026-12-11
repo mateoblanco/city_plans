@@ -15,6 +15,16 @@ export function hasInAppHistory() {
   return navigated;
 }
 
+/**
+ * La página actual es la primera de esta carga: no hubo otra antes (o la única registrada es ella misma). En el servidor
+ * y al hidratar una carga completa `lastPath` es null (recordPath corre en un efecto del cliente), así que el HTML ya
+ * sale con el mismo texto. No alcanza con `hasInAppHistory()`: en una navegación interna (home → ficha) el destino se
+ * renderiza antes de que NavigationTracker lo registre, con `navigated` todavía en false.
+ */
+export function isEntryPage(pathname: string) {
+  return !navigated && (lastPath === null || lastPath === pathname);
+}
+
 /** Volver: la página anterior si se llegó desde la app; si no (URL abierta directo), la home. */
 export function goBack(router: { back: () => void; push: (href: string) => void }) {
   if (hasInAppHistory()) router.back();
