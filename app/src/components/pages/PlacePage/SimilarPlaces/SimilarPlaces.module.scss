@@ -11,3 +11,28 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+// "Ver más cafés en Cordón →": link de texto debajo de las cards (como base/Link, con la flecha al final).
+.seeAll {
+  align-items: center;
+  align-self: flex-start;
+  color: var(--color-text-subtle);
+  display: inline-flex;
+  font-size: 14px;
+  font-weight: 500;
+  gap: 6px;
+  text-decoration: none;
+  text-underline-offset: 3px;
+
+  @include hover {
+    &:hover {
+      color: var(--color-text);
+      text-decoration: underline;
+    }
+  }
+
+  &:focus-visible {
+    border-radius: 2px;
+    outline-offset: 2px;
+  }
+}
