@@ -78,6 +78,7 @@ const SEARCH_ORIGIN_OF: Partial<Record<ProductEvent, SearchOrigin>> = {
   filter_changed: "filter",
   chip_removed: "filter",
   intent_tab_selected: "intent_tab",
+  similar_see_all_clicked: "similar",
 };
 
 /** Manda un evento del tracking plan. Nunca espera ni tira error; apagado, no hace nada. */

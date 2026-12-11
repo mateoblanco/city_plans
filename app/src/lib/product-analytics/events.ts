@@ -11,7 +11,7 @@
  * `filter` e `intent_tab` sólo aparecen al llegar a /search desde otra página (los filtros y las pestañas de la home):
  * dentro de /search, cambiar un filtro o una pestaña no es una búsqueda nueva (filter_changed, intent_tab_selected).
  */
-export const SEARCH_ORIGINS = ["search_bar", "dish", "home_row", "link", "guide", "filter", "intent_tab"] as const;
+export const SEARCH_ORIGINS = ["search_bar", "dish", "home_row", "link", "guide", "filter", "intent_tab", "similar"] as const;
 export type SearchOrigin = (typeof SEARCH_ORIGINS)[number];
 
 /** Orígenes que siempre son una búsqueda nueva, aunque ya se esté en /search (otro texto en el buscador). */
@@ -42,6 +42,9 @@ export type ActiveFilters = Partial<Record<FilterKey, string[]>>;
 
 /** Origen de la ficha: el de la popularidad propia (`@shared/events.ts`). */
 export type PlaceOrigin = "search" | "home" | "saved" | "similar" | "branch" | "direct" | "guide";
+
+/** El tipo de lugar (`PlaceKind` de server/search/personal.ts): la intención de la búsqueda de "Ver más" de los similares. */
+export type PlaceKindId = "eat" | "cafes" | "bars" | "desserts";
 
 type SearchProps = {
   /** El texto, recortado a 100 caracteres. Vacío si se buscó sólo con filtros. */
@@ -97,6 +100,13 @@ export type ProductEvents = {
   share_clicked: PlaceRef & { method: ShareMethod };
   external_link_clicked: PlaceRef & { link: ExternalLink };
   discount_info_clicked: PlaceRef & { bank: string };
+  /** El título, la flecha o el link "Ver más" de Lugares similares: la búsqueda del mismo tipo en el mismo barrio. */
+  similar_see_all_clicked: PlaceRef & { intent: PlaceKindId; neighborhood: string };
+  /**
+   * "← Volver" / "← Más lugares" de la ficha (button: bar, la barra de color) o la flecha del header en mobile (header,
+   * que vive en el shell estático y no conoce el id: place_id null). to: back (página anterior) o home.
+   */
+  place_back_clicked: { place_id: string | null; slug: string; to: "home" | "back"; button: "bar" | "header" };
 
   home_row_clicked: PlaceRef & { row: string; position: number };
   home_see_all_clicked: { row: string };
@@ -132,6 +142,8 @@ export const PRODUCT_EVENTS = [
   "share_clicked",
   "external_link_clicked",
   "discount_info_clicked",
+  "similar_see_all_clicked",
+  "place_back_clicked",
   "home_row_clicked",
   "home_see_all_clicked",
   "dish_clicked",

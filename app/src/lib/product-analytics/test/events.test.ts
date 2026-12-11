@@ -24,6 +24,8 @@ const SAMPLES: { [E in ProductEvent]: ProductEvents[E] } = {
   share_clicked: { place_id: 'p1', slug: 'uno', method: 'whatsapp' },
   external_link_clicked: { place_id: 'p1', slug: 'uno', link: 'instagram' },
   discount_info_clicked: { place_id: 'p1', slug: 'uno', bank: 'itau' },
+  similar_see_all_clicked: { place_id: 'p1', slug: 'uno', intent: 'cafes', neighborhood: 'CORDON' },
+  place_back_clicked: { place_id: null, slug: 'uno', to: 'home', button: 'header' },
   home_row_clicked: { place_id: 'p1', slug: 'uno', row: 'dinner', position: 2 },
   home_see_all_clicked: { row: 'dinner' },
   dish_clicked: { dish: 'Pizza' },

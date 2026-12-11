@@ -66,6 +66,7 @@ Valores de `origin` (ninguno coincide con un valor de `tab`, y `events.test.ts` 
 | `guide` | Un link de una guía. Hoy las guías no tienen links a búsquedas, así que no se dispara. |
 | `filter` | Un filtro de la barra de la home que lleva a `/search`. |
 | `intent_tab` | Una pestaña de la home que lleva a `/search` (antes se llamaba `tab`). |
+| `similar` | El "Ver más" de Lugares similares en la ficha (`similar_see_all_clicked`). |
 | `link` | Ninguno de los anteriores: URL directa, link compartido, recarga o un link desde otra página. |
 
 `filter` e `intent_tab` solo aparecen al llegar a `/search`: dentro de `/search` esos toques no generan
@@ -81,6 +82,8 @@ Valores de `origin` (ninguno coincide con un valor de `tab`, y `events.test.ts` 
 | `share_clicked` | "Compartir". | `place_id`, `slug`.<br>`method`: `native` (menú del teléfono), `copy` ("Copiar link", o copia sin Web Share API) o `whatsapp`. |
 | `external_link_clicked` | Los links de contacto. | `place_id`, `slug`.<br>`link`: `instagram`, `web` o `whatsapp`. `phone` está previsto, pero la ficha no muestra el teléfono. |
 | `discount_info_clicked` | "Ver más info" de un beneficio. | `place_id`, `slug`.<br>`bank`: el id del proveedor (`itau`, `brou`…). |
+| `similar_see_all_clicked` | El título, la flecha o el link "Ver más" de Lugares similares: lleva a la búsqueda del mismo tipo en el mismo barrio ("Cafés en Cordón"). | `place_id`, `slug`.<br>`intent`: `eat`, `cafes`, `bars` o `desserts`.<br>`neighborhood`: el id del barrio (`CORDON`). |
+| `place_back_clicked` | "← Volver" (o "← Más lugares" si la ficha fue la primera página) de la barra de color, o la flecha del header en mobile. | `place_id` (`null` en la flecha del header, que no conoce el lugar), `slug`.<br>`to`: `back` (la página anterior) o `home`.<br>`button`: `bar` o `header`. |
 
 ## Home y guías
 
