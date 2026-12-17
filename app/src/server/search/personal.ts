@@ -33,6 +33,8 @@ export type PersonalDebug = {
   likes: { id: string; name: string; kind: PlaceKind | null; position: number | null }[]
   /** Ids de la cookie que no son lugares publicados con embedding. */
   ignored: string[]
+  /** Ids de los resultados que subieron por guardados (search.ts, saved-first.ts); lo agrega runSearch. */
+  savedFirst?: string[]
   /** Un perfil por tipo con likes: si llega a minLikesProfile y sus rasgos, de mayor a menor peso. */
   profiles: { kind: PlaceKind; likes: string[]; enough: boolean; traits: ProfileTrait[] }[]
   /** El tipo de la búsqueda (el del perfil que se usa) y por qué; null sin tipo. */

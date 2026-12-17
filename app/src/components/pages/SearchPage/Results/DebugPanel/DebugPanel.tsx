@@ -128,7 +128,7 @@ type ProfileProps = {
  * de cada lugar y los que no entraron.
  */
 const Profile = (props: ProfileProps) => {
-  const { skipped, likes, ignored, profiles, active, similarTo, thresholds, groups } = props.personal;
+  const { skipped, likes, ignored, profiles, active, similarTo, thresholds, groups, savedFirst = [] } = props.personal;
   return (
     <div>
       <p>
@@ -143,6 +143,9 @@ const Profile = (props: ProfileProps) => {
         </p>
       )}
       {ignored.length > 0 && <p>Ignorados (no publicados o sin embedding): {ignored.join(", ")}</p>}
+      {savedFirst.length > 0 && (
+        <p>Guardados primero (en la lista, su grupo o «Cerca de»): {savedFirst.map((id) => likes.find((like) => like.id === id)?.name ?? id).join(", ")}</p>
+      )}
       {profiles.length > 0 && (
         <ul>
           {profiles.map((profile) => (

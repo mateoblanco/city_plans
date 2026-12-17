@@ -8,6 +8,7 @@ import type { CacheSource, EmbeddingResult, SearchCache } from './cache'
 import type { CandidateFilters, CandidateRow, DishMode, FilterGroup, NameMatch, ScoreInputs } from './candidates'
 import { summarizeCost, type CostEntry, type SearchCost } from './cost'
 import { collapseBranches, type Collapsed } from './branches'
+import { savedFirst, savedIdsIn } from './saved-first'
 import { requestedCuisines } from './cuisines'
 import { buildChips, type Chip } from './chips'
 import { applyDictionary, interpretRowPhrase, interpretWithDictionary, mentionsParents, NEGATIONS } from './dictionary'
@@ -863,9 +864,16 @@ export async function runSearch(rawQuery: string, deps: SearchDeps, options: Sea
       distance: fromUser && item.row.distance !== null ? distanceLabel(item.row.distance, DISPLAY_LANG) : null,
     }
   }
-  const results = fused.map(toResult)
+  // Guardados primero (likes del pedido): los "has" guardados suben en la lista, en cada grupo y en "Cerca de", en
+  // orden estable. Sólo el orden final: puntajes, cortes, grupos y bloques personales siguen con `fused`.
+  const likes = (options.likes ?? []).slice(0, SEARCH_CONFIG.personal.maxLikes)
+  const savedLikes = options.profile === false || options.home ? [] : likes
+  const saved = savedIdsIn([...fused, ...nearbyItems], savedLikes)
+  const byIdFirst = <T extends Collapsed>(items: T[]) => savedFirst(items, (item) => item.row.id, saved, (item) => item.pinned)
+  const results = byIdFirst(fused).map(toResult)
+  const nearbyShown = byIdFirst(nearbyItems.slice(0, SEARCH_CONFIG.nearby.maxPlaces))
   const nearby: SearchResponse['nearby'] = nearbyItems.length
-    ? { title: nearbyTitle(wanted), label: nearbyLabel(wanted), total: nearbyItems.length, results: nearbyItems.slice(0, SEARCH_CONFIG.nearby.maxPlaces).map(toResult) }
+    ? { title: nearbyTitle(wanted), label: nearbyLabel(wanted), total: nearbyItems.length, results: nearbyShown.map(toResult) }
     : null
 
   // Con 2 o más proveedores de descuento elegidos, los grupos son por proveedor (un lugar puede ir en varios) y
@@ -882,9 +890,8 @@ export async function runSearch(rawQuery: string, deps: SearchDeps, options: Sea
   const dietGroup = diets.length === 1 ? diets[0] : null
   const catalogOnly = sectionChoice ? buildSections(fused, sectionChoice.requested, DISPLAY_LANG, [], dietGroup) : null
 
-  // Perfil (likes del pedido): elige lugares de esta misma búsqueda para los bloques personales; no toca el ranking.
-  // Se decide si la búsqueda se agrupa sin el perfil, como siempre.
-  const likes = (options.likes ?? []).slice(0, SEARCH_CONFIG.personal.maxLikes)
+  // Perfil (likes del pedido): elige lugares de esta misma búsqueda para los bloques personales; no toca el ranking
+  // (los guardados primero son sólo el orden final, arriba). Se decide si la búsqueda se agrupa sin el perfil.
   const nameSearch = pinned !== null || interpretation.nameQuery !== null
   // Con pocos resultados "has" (los únicos que eligen los bloques), la fila se llevaría casi todo.
   const hasCount = fused.filter((item) => item.matchLevel === 'has').length
@@ -1003,7 +1010,7 @@ export async function runSearch(rawQuery: string, deps: SearchDeps, options: Sea
     interpreted: { chips },
     bar,
     results,
-    sections: byDiscount ?? grouped?.sections ?? null,
+    sections: (byDiscount ?? grouped?.sections ?? null)?.map((section) => ({ ...section, placeIds: savedFirst(section.placeIds, (id) => id, saved) })) ?? null,
     forYou,
     ...(options.home && { affinity: personal?.affinity ? Object.fromEntries(personal.affinity) : null }),
     nearby,
@@ -1088,7 +1095,7 @@ export async function runSearch(rawQuery: string, deps: SearchDeps, options: Sea
       timings,
       cost: summarizeCost(costs),
       sections: sectionsDebug,
-      personal: personalDebug,
+      personal: { ...personalDebug, savedFirst: [...saved] },
       brunchFill: brunchFill && { has: brunchFill.has, added: brunchFill.added },
     }
   }

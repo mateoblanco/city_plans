@@ -360,11 +360,28 @@ describe('sin grupos: "Para vos"', () => {
 })
 
 describe('el perfil no cambia la búsqueda', () => {
-  it('mismos resultados, en el mismo orden, con y sin likes (los que te gustaron no suben)', async () => {
+  it('mismos resultados con y sin likes: sólo los guardados "has" suben, el resto en el mismo orden', async () => {
+    const { search } = setup()
+    const likes = ['c0', 'c1', 'c2', 'g0']
+    const without = await search('comer con amigos', { debug: false })
+    const withLikes = await search('comer con amigos', { debug: false, likes })
+    const ids = (response: Response) => response.results.map((result) => result.id)
+    const saved = without.results.filter((result) => result.matchLevel === 'has' && likes.includes(result.id)).map((result) => result.id)
+    expect(saved.length).toBeGreaterThan(0)
+    expect(ids(withLikes)).toEqual([...saved, ...ids(without).filter((id) => !saved.includes(id))])
+    // En cada grupo, los guardados van primero.
+    for (const entry of withLikes.sections ?? []) {
+      const flags = entry.placeIds.map((id) => saved.includes(id))
+      expect(flags).toEqual([...flags].sort((a, b) => Number(b) - Number(a)))
+    }
+  })
+
+  it('con profile=off, la misma búsqueda que sin likes', async () => {
     const { search } = setup()
     const without = await search('comer con amigos', { debug: false })
-    const withLikes = await search('comer con amigos', { debug: false, likes: ['c0', 'c1', 'c2', 'g0'] })
-    expect(withLikes.results).toEqual(without.results)
+    const off = await search('comer con amigos', { debug: false, likes: ['c0', 'c1', 'c2', 'g0'], profile: false })
+    expect(off.results).toEqual(without.results)
+    expect(off.sections).toEqual(without.sections)
   })
 
   it('profile=off da lo mismo que sin likes', async () => {
