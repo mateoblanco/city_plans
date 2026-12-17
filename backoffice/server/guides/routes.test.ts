@@ -191,7 +191,7 @@ describe('API de guías', () => {
 
   it('guías por barrio para la página del barrio: con el mínimo; 503 sin base', async () => {
     const app = createApp({ guidesStore: memoryStore().store })
-    expect(await (await app.request('/api/guides/neighborhood-counts')).json()).toEqual({ min: 3, counts: { CORDON: 2 } })
+    expect(await (await app.request('/api/guides/neighborhood-counts')).json()).toEqual({ min: 1, counts: { CORDON: 2 } })
     expect((await createApp().request('/api/guides/neighborhood-counts')).status).toBe(503)
   })
 

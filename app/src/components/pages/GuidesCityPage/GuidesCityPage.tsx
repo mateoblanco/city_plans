@@ -20,23 +20,19 @@ const Content = async () => {
       <div className={styles.content}>
         <CityHeader title={data.title} intro={data.intro} />
       </div>
+      {data.neighborhoods.length > 0 && <NeighborhoodGrid neighborhoods={data.neighborhoods} />}
       <div className={styles.rows}>
         {data.groups.map((row) => (
           <GuideRow key={row.group} id={row.group} title={row.title} icon={TAB_ICONS[row.group]} guides={row.guides} />
         ))}
       </div>
-      {data.neighborhoods.length > 0 && (
-        <div className={styles.content}>
-          <NeighborhoodGrid neighborhoods={data.neighborhoods} />
-        </div>
-      )}
     </div>
   );
 };
 
 /**
- * La página de la ciudad (Montevideo): el título y la intro (sin migas: es la raíz), una fila por grupo (Comer, Tomar algo, Cafés,
- * Postres) con las guías destacadas de barrio y de ciudad, y los barrios con guías.
+ * La página de la ciudad (Montevideo): el título y la intro (sin migas: es la raíz), los barrios con guías (chips) y
+ * una fila por grupo (Comer, Tomar algo, Cafés, Postres) con todas las guías de barrio y de ciudad.
  */
 const GuidesCityPage = () => (
   <GuidesShell>

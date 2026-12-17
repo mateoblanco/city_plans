@@ -1,24 +1,21 @@
 import { neighborhoodDisplayName } from '@shared/neighborhood-names.ts'
-import { activeNeighborhoods, GUIDE_GROUPS, neighborhoodPath } from './catalog'
+import { activeNeighborhoods, GUIDE_GROUPS, liveGuides, neighborhoodPath } from './catalog'
 import { groupLabel } from './groups'
 import { guideCard, type GuideGroupRow } from './neighborhood'
 import type { GuidePlaceRow } from './places'
 import type { Guide } from './types'
 
-/** Cuántas guías van por grupo en la página de la ciudad. */
-export const CITY_GROUP_MAX = 6
-
 type LogoUrl = (key: string | null) => string | null
 
 /**
- * Las guías de un grupo para la página de la ciudad (de barrio y de ciudad, mezcladas): las destacadas (`featured`) en
- * el orden del archivo; si el grupo no tiene ninguna, las más recientes (`updatedAt`; a igual fecha, el orden del
- * archivo). Hasta CITY_GROUP_MAX.
+ * Las guías de un grupo para la página de la ciudad (de barrio y de ciudad, mezcladas), todas: primero las destacadas
+ * (`featured`) en el orden del archivo y después las demás, las más recientes primero (`updatedAt`; a igual fecha, el
+ * orden del archivo).
  */
 export function pickGroupGuides(guides: readonly Guide[]): Guide[] {
   const featured = guides.filter((guide) => guide.featured)
-  const picked = featured.length > 0 ? featured : [...guides].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-  return picked.slice(0, CITY_GROUP_MAX)
+  const rest = guides.filter((guide) => !guide.featured).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  return [...featured, ...rest]
 }
 
 /**
@@ -33,16 +30,24 @@ export function pickCityGroups(guides: readonly Guide[], rows: readonly GuidePla
   })
 }
 
-export type CityNeighborhood = { id: string; name: string; href: string }
+/** `count`: sus guías con página (publicadas con algún lugar publicado), lo mismo que cuenta para que exista su página. */
+export type CityNeighborhood = { id: string; name: string; href: string; count: number }
 
 const collator = new Intl.Collator('es', { sensitivity: 'base' })
 
 /**
  * Los barrios de la sección "Barrios": sólo los que tienen página (MIN_NEIGHBORHOOD_GUIDES guías con página,
- * activeNeighborhoods), en orden alfabético por el nombre que se muestra. Vacío: la sección no se muestra.
+ * activeNeighborhoods), con cuántas guías con página tiene cada uno, en orden alfabético por el nombre que se muestra.
+ * Vacío: la sección no se muestra.
  */
 export function cityNeighborhoods(guides: readonly Guide[]): CityNeighborhood[] {
+  const live = liveGuides(guides)
   return [...activeNeighborhoods(guides)]
-    .map((id) => ({ id, name: neighborhoodDisplayName(id) ?? id, href: neighborhoodPath('montevideo', id) }))
+    .map((id) => ({
+      id,
+      name: neighborhoodDisplayName(id) ?? id,
+      href: neighborhoodPath('montevideo', id),
+      count: live.filter((guide) => guide.neighborhood === id).length,
+    }))
     .sort((a, b) => collator.compare(a.name, b.name))
 }

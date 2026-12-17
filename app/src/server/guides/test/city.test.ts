@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cityNeighborhoods, CITY_GROUP_MAX, pickCityGroups, pickGroupGuides } from '../city'
+import { cityNeighborhoods, pickCityGroups, pickGroupGuides } from '../city'
 import type { GuidePlaceRow } from '../places'
 import type { Guide, GuideGroup } from '../types'
 
@@ -42,9 +42,9 @@ const noLogo = () => null
 const slugs = (guides: Guide[]) => guides.map((entry) => entry.slug)
 
 describe('qué guías van en cada grupo de la ciudad', () => {
-  it('con destacadas: sólo las destacadas, en el orden del archivo', () => {
+  it('todas: primero las destacadas en el orden del archivo, después las demás por fecha', () => {
     const picked = pickGroupGuides([guide('vieja', 'eat'), guide('dest-1', 'eat', { featured: true }), guide('nueva', 'eat', { updatedAt: '2026-12-01' }), guide('dest-2', 'eat', { featured: true })])
-    expect(slugs(picked)).toEqual(['dest-1', 'dest-2'])
+    expect(slugs(picked)).toEqual(['dest-1', 'dest-2', 'nueva', 'vieja'])
   })
 
   it('sin destacadas: las más recientes primero; a igual fecha, el orden del archivo', () => {
@@ -57,10 +57,10 @@ describe('qué guías van en cada grupo de la ciudad', () => {
     expect(slugs(picked)).toEqual(['dos', 'tres', 'cuatro', 'uno'])
   })
 
-  it(`hasta ${CITY_GROUP_MAX} por grupo (destacadas o recientes)`, () => {
+  it('sin tope por grupo', () => {
     const many = (featured: boolean) => Array.from({ length: 9 }, (_, i) => guide(`g${i}`, 'eat', { featured, updatedAt: `2026-11-${String(10 + i)}` }))
-    expect(pickGroupGuides(many(true))).toHaveLength(CITY_GROUP_MAX)
-    expect(slugs(pickGroupGuides(many(false)))).toEqual(['g8', 'g7', 'g6', 'g5', 'g4', 'g3'])
+    expect(pickGroupGuides(many(true))).toHaveLength(9)
+    expect(slugs(pickGroupGuides(many(false)))).toEqual(['g8', 'g7', 'g6', 'g5', 'g4', 'g3', 'g2', 'g1', 'g0'])
   })
 })
 
@@ -84,24 +84,25 @@ describe('filas de la ciudad', () => {
 })
 
 describe('sección Barrios', () => {
-  it('sólo los barrios con el mínimo de guías con página, en orden alfabético, con link a su página', () => {
+  it('los barrios con alguna guía con página (alcanza una), en orden alfabético, con link a su página y cuántas tiene', () => {
     const guides = [
       ...['a1', 'a2', 'a3'].map((slug) => guide(slug, 'eat', { neighborhood: 'POCITOS' })),
-      ...['b1', 'b2', 'b3'].map((slug) => guide(slug, 'cafes', { neighborhood: 'CORDON' })),
-      // Buceo: dos con página y una sin lugares publicados (no cuenta).
-      guide('c1', 'eat', { neighborhood: 'BUCEO' }),
-      guide('c2', 'eat', { neighborhood: 'BUCEO' }),
-      { ...guide('c3', 'eat', { neighborhood: 'BUCEO' }), live: false },
+      // No cuentan: un borrador y una sin lugares publicados.
+      { ...guide('a4', 'eat', { neighborhood: 'POCITOS' }), draft: true },
+      { ...guide('a5', 'eat', { neighborhood: 'POCITOS' }), live: false },
+      guide('b1', 'cafes', { neighborhood: 'CORDON' }),
+      // Buceo: sólo una sin lugares publicados (no cuenta).
+      { ...guide('c1', 'eat', { neighborhood: 'BUCEO' }), live: false },
       guide('ciudad', 'eat'),
     ]
     expect(cityNeighborhoods(guides)).toEqual([
-      { id: 'CORDON', name: 'Cordón', href: '/guides/montevideo/cordon' },
-      { id: 'POCITOS', name: 'Pocitos', href: '/guides/montevideo/pocitos' },
+      { id: 'CORDON', name: 'Cordón', href: '/guides/montevideo/cordon', count: 1 },
+      { id: 'POCITOS', name: 'Pocitos', href: '/guides/montevideo/pocitos', count: 3 },
     ])
   })
 
-  it('ninguno llega al mínimo: vacío (la sección no se muestra)', () => {
-    expect(cityNeighborhoods([guide('x', 'eat', { neighborhood: 'CORDON' }), guide('y', 'eat', { neighborhood: 'CORDON' })])).toEqual([])
+  it('sin guías de barrio con página: vacío (la sección no se muestra)', () => {
+    expect(cityNeighborhoods([guide('x', 'eat'), { ...guide('y', 'eat', { neighborhood: 'CORDON' }), live: false }])).toEqual([])
   })
 
   it('ordena con tildes como en español (Ituzaingó entre Ituzaingo y Jacinto Vera)', () => {

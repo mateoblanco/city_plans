@@ -14,6 +14,7 @@ describe('rutas de /guides para el proxy', () => {
       '/guides/montevideo/cafes-donde-nadie-te-apura',
       '/guides/montevideo/cordon',
       '/guides/montevideo/pizzas-en-pocitos',
+      '/guides/montevideo/pocitos',
       '/guides/montevideo/sushi-para-una-cita',
       '/guides/montevideo/tapas-en-cordon',
       '/guides/montevideo/vinos-en-cordon',
@@ -35,8 +36,9 @@ describe('rutas de /guides para el proxy', () => {
     expect(guideProxyAction('/guides/montevideo/pocitos/pizzas-en-pocitos', routes).kind).toBe('notFound')
   })
 
-  it('un barrio debajo del mínimo es 404 (aunque tenga guías); un borrador o una guía sin lugares publicados, también', () => {
-    expect(guideProxyAction('/guides/montevideo/pocitos', routes).kind).toBe('notFound')
+  it('un barrio sin guías con página es 404; un borrador o una guía sin lugares publicados, también', () => {
+    expect(guideProxyAction('/guides/montevideo/pocitos', routes).kind).toBe('next')
+    expect(guideProxyAction('/guides/montevideo/buceo', routes).kind).toBe('notFound')
     expect(guideProxyAction('/guides/montevideo/cervezas-artesanales', routes).kind).toBe('notFound')
     expect(guideProxyAction('/guides/montevideo/brunch-en-pocitos', routes).kind).toBe('notFound')
   })

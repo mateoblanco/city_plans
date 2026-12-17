@@ -519,18 +519,20 @@ export function GuideEditor({ guideId, onBack, onCreated }: Props) {
   )
 }
 
-/** "La página de este barrio aparece cuando tiene 3 guías publicadas (hoy: N)": la regla de la app (MIN_NEIGHBORHOOD_GUIDES). */
+/** "La página de este barrio aparece cuando tiene 1 guía publicada (hoy: N)": la regla de la app (MIN_NEIGHBORHOOD_GUIDES). */
 function NeighborhoodPageHint({ counts, neighborhoodId }: { counts: GuideNeighborhoodCountsResponse | null; neighborhoodId: string }) {
   const min = counts?.min ?? MIN_NEIGHBORHOOD_GUIDES
   const today = counts ? (counts.counts[neighborhoodId] ?? 0) : null
   return (
     <span id="guide-neighborhood-hint" className="text-xs font-normal text-muted-foreground">
       {today !== null && today >= min
-        ? `La página de este barrio ya aparece: tiene ${today} guías publicadas (mínimo ${min}).`
-        : `La página de este barrio aparece cuando tiene ${min} guías publicadas${today === null ? '' : ` (hoy: ${today})`}.`}
+        ? `La página de este barrio ya aparece: tiene ${publishedGuides(today)} (mínimo ${min}).`
+        : `La página de este barrio aparece cuando tiene ${publishedGuides(min)}${today === null ? '' : ` (hoy: ${today})`}.`}
     </span>
   )
 }
+
+const publishedGuides = (count: number) => `${count} ${count === 1 ? 'guía publicada' : 'guías publicadas'}`
 
 function FieldHeader({ htmlFor, label, children }: { htmlFor: string; label: string; children: React.ReactNode }) {
   return (

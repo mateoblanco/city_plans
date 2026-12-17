@@ -77,7 +77,7 @@ export function GuideIntrosEditor() {
       <AiCreditNotice ai={ai} />
       <IntroBlock ai={ai} title="Montevideo (página de la ciudad)" neighborhoodId={null} saved={find(null)} onSaved={onSaved} />
       {neighborhoods.map((id) => (
-        <IntroBlock key={id} ai={ai} title={nameOf(id)} neighborhoodId={id} saved={find(id)} onSaved={onSaved} note={`Su página aparece en la app cuando tiene ${MIN_NEIGHBORHOOD_GUIDES} guías publicadas.`} />
+        <IntroBlock key={id} ai={ai} title={nameOf(id)} neighborhoodId={id} saved={find(id)} onSaved={onSaved} note={`Su página aparece en la app cuando tiene ${MIN_NEIGHBORHOOD_GUIDES === 1 ? 'una guía publicada' : `${MIN_NEIGHBORHOOD_GUIDES} guías publicadas`}.`} />
       ))}
       {ai.total > 0 && <p className="text-xs text-muted-foreground tabular-nums">Gastado en IA en esta sesión: {formatAiCost(ai.total)}</p>}
       <div className="flex flex-wrap items-end gap-2">

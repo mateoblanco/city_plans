@@ -38,19 +38,23 @@ describe('URL plana', () => {
   })
 })
 
-describe(`páginas de barrio: existen con ${MIN_NEIGHBORHOOD_GUIDES} guías con página`, () => {
-  it('Cordón llega (3 publicadas con lugares; el borrador no cuenta); Pocitos no (1, y una sin lugares publicados no cuenta)', () => {
-    expect([...activeNeighborhoods(ALL_GUIDES)]).toEqual(['CORDON'])
+describe(`páginas de barrio: existen con ${MIN_NEIGHBORHOOD_GUIDES} guía con página`, () => {
+  it('Cordón y Pocitos tienen guías con página; el borrador y la sin lugares publicados no cuentan', () => {
+    expect(MIN_NEIGHBORHOOD_GUIDES).toBe(1)
+    expect([...activeNeighborhoods(ALL_GUIDES)].sort()).toEqual(['CORDON', 'POCITOS'])
+    expect([...activeNeighborhoods([CORDON_BEERS, POCITOS_EMPTY])]).toEqual([])
   })
 
   it('el mínimo es configurable en un solo lugar', () => {
-    expect([...activeNeighborhoods(ALL_GUIDES, 1)].sort()).toEqual(['CORDON', 'POCITOS'])
+    expect([...activeNeighborhoods(ALL_GUIDES, 3)]).toEqual(['CORDON'])
     expect([...activeNeighborhoods(ALL_GUIDES, 4)]).toEqual([])
   })
 
   it('el segmento: un barrio con página, una guía con página, o nada (404)', () => {
     expect(resolveCitySegment('cordon', PUBLISHED_GUIDES)).toEqual({ kind: 'neighborhood' })
-    expect(resolveCitySegment('pocitos', PUBLISHED_GUIDES)).toBeNull()
+    expect(resolveCitySegment('pocitos', PUBLISHED_GUIDES)).toEqual({ kind: 'neighborhood' })
+    // Un barrio sin guías con página (sólo borradores o sin lugares publicados): 404.
+    expect(resolveCitySegment('pocitos', [CORDON_CAFES, POCITOS_EMPTY])).toBeNull()
     expect(resolveCitySegment('pizzas-en-pocitos', PUBLISHED_GUIDES)).toMatchObject({ kind: 'guide', guide: POCITOS_PIZZA })
     expect(resolveCitySegment('cafes-donde-nadie-te-apura', PUBLISHED_GUIDES)).toMatchObject({ kind: 'guide', guide: CORDON_CAFES })
     // Sin página: borrador, sin lugares publicados, inexistente.
@@ -59,16 +63,18 @@ describe(`páginas de barrio: existen con ${MIN_NEIGHBORHOOD_GUIDES} guías con 
     expect(resolveCitySegment('xyz', PUBLISHED_GUIDES)).toBeNull()
   })
 
-  it('un barrio que pasa a tener 3 guías aparece solo', () => {
-    const more = [...PUBLISHED_GUIDES, testGuide({ slug: 'p2', neighborhood: 'POCITOS' }), testGuide({ slug: 'p3', neighborhood: 'POCITOS' })]
-    expect(resolveCitySegment('pocitos', more)).toEqual({ kind: 'neighborhood' })
+  it('un barrio que pasa a tener una guía con página aparece solo', () => {
+    expect(resolveCitySegment('buceo', PUBLISHED_GUIDES)).toBeNull()
+    const more = [...PUBLISHED_GUIDES, testGuide({ slug: 'b1', neighborhood: 'BUCEO' })]
+    expect(resolveCitySegment('buceo', more)).toEqual({ kind: 'neighborhood' })
   })
 })
 
 describe('params', () => {
-  it('los barrios con página y todas las guías con página; ni borradores, ni sin lugares, ni barrios debajo del mínimo', () => {
+  it('los barrios con página y todas las guías con página; ni borradores, ni sin lugares', () => {
     expect(segmentParams(ALL_GUIDES).map((param) => param.segment)).toEqual([
       'cordon',
+      'pocitos',
       'cafes-donde-nadie-te-apura',
       'sushi-para-una-cita',
       'tapas-en-cordon',
@@ -121,7 +127,7 @@ describe('migas', () => {
   })
 
   it('guía de un barrio sin página, o de toda la ciudad: Guías de Montevideo / título', () => {
-    expect(guideBreadcrumb(POCITOS_PIZZA, active)).toEqual([
+    expect(guideBreadcrumb(POCITOS_PIZZA, new Set(['CORDON']))).toEqual([
       { label: 'Montevideo', href: '/guides/montevideo' },
       { label: POCITOS_PIZZA.title, href: '/guides/montevideo/pizzas-en-pocitos', current: true },
     ])
@@ -130,10 +136,11 @@ describe('migas', () => {
 })
 
 describe('sitemap', () => {
-  it('la ciudad, los barrios con página y todas las guías con página en su URL plana; Pocitos (debajo del mínimo) no', () => {
+  it('la ciudad, los barrios con página y todas las guías con página en su URL plana', () => {
     expect(guideSitemapPages(ALL_GUIDES)).toEqual([
       { path: '/guides/montevideo', updatedAt: '2026-11-20' },
       { path: '/guides/montevideo/cordon', updatedAt: '2026-11-19' },
+      { path: '/guides/montevideo/pocitos', updatedAt: '2026-11-19' },
       { path: '/guides/montevideo/cafes-donde-nadie-te-apura', updatedAt: '2026-11-19' },
       { path: '/guides/montevideo/sushi-para-una-cita', updatedAt: '2026-11-20' },
       { path: '/guides/montevideo/tapas-en-cordon', updatedAt: '2026-11-19' },
@@ -141,7 +148,6 @@ describe('sitemap', () => {
       { path: '/guides/montevideo/pizzas-en-pocitos', updatedAt: '2026-11-19' },
     ])
     const paths = guideSitemapPages(ALL_GUIDES).map((page) => page.path)
-    expect(paths).not.toContain('/guides/montevideo/pocitos')
     expect(paths.some((path) => path.split('/').length > 4)).toBe(false)
   })
 
@@ -150,11 +156,9 @@ describe('sitemap', () => {
     expect(guideSitemapPages([POCITOS_EMPTY, CORDON_BEERS])).toEqual([])
   })
 
-  it('con barrios debajo del mínimo, ningún barrio', () => {
-    expect(guideSitemapPages([CORDON_CAFES, CORDON_TAPAS, SUSHI_CITY]).map((page) => page.path)).toEqual([
+  it('sin guías de barrio con página, ningún barrio', () => {
+    expect(guideSitemapPages([SUSHI_CITY, POCITOS_EMPTY]).map((page) => page.path)).toEqual([
       '/guides/montevideo',
-      '/guides/montevideo/cafes-donde-nadie-te-apura',
-      '/guides/montevideo/tapas-en-cordon',
       '/guides/montevideo/sushi-para-una-cita',
     ])
   })

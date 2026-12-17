@@ -1,6 +1,6 @@
 @use '../../../styles/breakpoints' as *;
 
-// Como la página del barrio: las filas de borde a borde en mobile; el encabezado y los barrios, con los costados.
+// Como la página del barrio: las filas y los chips de barrios de borde a borde en mobile; el encabezado, con los costados.
 .page {
   display: flex;
   flex-direction: column;

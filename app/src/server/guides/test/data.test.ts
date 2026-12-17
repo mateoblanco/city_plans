@@ -54,7 +54,7 @@ beforeEach(() => {
     { id: 'g2', slug: 'cervezas-artesanales', neighborhoodId: 'CORDON', group: 'bars', status: 'draft', places: ['beer-1'] },
     { id: 'g3', slug: 'sushi-para-una-cita', neighborhoodId: null, group: 'eat', status: 'published', places: ['sushi-1', 'sushi-2', 'sushi-3', 'sushi-4'] },
     { id: 'g4', slug: 'brunch-en-pocitos', neighborhoodId: 'POCITOS', group: 'eat', status: 'published', places: ['nope-1'] },
-    // Cordón llega al mínimo de guías con página (cafés, tapas y vinos; cervezas es borrador). Pocitos, no (pizzas sola).
+    // Cordón tiene guías con página (cafés, tapas y vinos; cervezas es borrador). Pocitos, una (pizzas; brunch no tiene lugares publicados).
     { id: 'g5', slug: 'tapas-en-cordon', neighborhoodId: 'CORDON', group: 'eat', status: 'published', color: '#6C12DD', places: ['tapas-1'] },
     { id: 'g6', slug: 'vinos-en-cordon', neighborhoodId: 'CORDON', group: 'bars', status: 'published', color: '#123456', places: ['wine-1'] },
     { id: 'g7', slug: 'pizzas-en-pocitos', neighborhoodId: 'POCITOS', group: 'eat', status: 'published', places: ['pizza-1'] },
@@ -97,11 +97,11 @@ describe('las guías se leen de la base', () => {
     expect(await getGuidePage('sushi-para-una-cita')).not.toBeNull()
   })
 
-  it('una guía de un barrio sin página: etiqueta del barrio, pero migas sin él', async () => {
+  it('una guía de un barrio con una sola guía: etiqueta del barrio y migas con él', async () => {
     const { getGuidePage } = await import('../page-data')
     const page = await getGuidePage('pizzas-en-pocitos')
     expect(page?.neighborhoodLabel).toBe('Pocitos')
-    expect(page?.breadcrumb.map((crumb) => crumb.label)).toEqual(['Montevideo', 'Título pizzas-en-pocitos'])
+    expect(page?.breadcrumb.map((crumb) => crumb.label)).toEqual(['Montevideo', 'Pocitos', 'Título pizzas-en-pocitos'])
     expect((await getGuidePage('sushi-para-una-cita'))?.neighborhoodLabel).toBeNull()
   })
 
@@ -129,8 +129,10 @@ describe('las guías se leen de la base', () => {
     expect(page?.seoDescription).toBe('Cordón es de los barrios con más para salir.')
   })
 
-  it('un barrio debajo del mínimo es 404 (null): Pocitos tiene una guía con página y otra sin lugares publicados', async () => {
+  it('alcanza una guía con página (Pocitos); un barrio sin ninguna es 404 (null)', async () => {
     const { getNeighborhoodPage } = await import('../neighborhood-data')
+    expect((await getNeighborhoodPage('pocitos'))?.groups.map((group) => group.guides.map((card) => card.slug))).toEqual([['pizzas-en-pocitos']])
+    guides = guides.filter((row) => row.slug !== 'pizzas-en-pocitos')
     expect(await getNeighborhoodPage('pocitos')).toBeNull()
     expect(await getNeighborhoodPage('ciudad-vieja')).toBeNull()
   })
@@ -154,12 +156,12 @@ describe('las guías se leen de la base', () => {
     ])
     // Las tarjetas llevan el barrio como etiqueta; la de ciudad, no.
     expect(page.groups[0].guides.map((card) => card.neighborhood)).toEqual([null, 'Cordón', 'Pocitos'])
-    // "Barrios": sólo los que llegan al mínimo (Pocitos tiene guías, pero no llega).
-    expect(page.neighborhoods.map((entry) => entry.name)).toEqual(['Cordón'])
+    // "Barrios": los que tienen alguna guía con página.
+    expect(page.neighborhoods.map((entry) => entry.name)).toEqual(['Cordón', 'Pocitos'])
   })
 
-  it('si ningún barrio llega al mínimo, la sección Barrios queda vacía (no se muestra)', async () => {
-    guides = guides.filter((row) => row.slug !== 'vinos-en-cordon')
+  it('sin guías de barrio con página, la sección Barrios queda vacía (no se muestra)', async () => {
+    guides = guides.filter((row) => row.neighborhoodId === null || row.status === 'draft' || row.slug === 'brunch-en-pocitos')
     const { getCityPage } = await import('../city-data')
     expect((await getCityPage()).neighborhoods).toEqual([])
     const { getNeighborhoodPage } = await import('../neighborhood-data')

@@ -1,0 +1,70 @@
+@use '../../../../../styles/breakpoints' as *;
+
+// Píldora blanca con el borde de los filtros de la barra (FilterChip), con 44 px de alto: el área táctil es el chip entero.
+.chip {
+  align-items: center;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  box-sizing: border-box;
+  color: var(--color-text);
+  display: inline-flex;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+  min-height: 44px;
+  // Menos a la derecha: el círculo del número queda a la misma distancia del borde que de arriba y abajo.
+  padding: 0 10px 0 16px;
+  text-decoration: none;
+  transition: background-color 100ms ease, border-color 150ms var(--ease-out);
+  white-space: nowrap;
+
+  @include media(md) {
+    font-size: 16px;
+  }
+
+  @include hover {
+    &:hover {
+      background-color: var(--color-surface-hover);
+      border-color: var(--color-selected);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+// La cantidad de guías en un círculo negro con el número en blanco (los colores del texto, invertidos).
+.count {
+  background-color: var(--color-text);
+  border-radius: 999px;
+  box-sizing: border-box;
+  color: var(--color-text-inverse);
+  display: inline-grid;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  height: 24px;
+  line-height: 1;
+  min-width: 24px;
+  padding: 0 7px;
+  place-items: center;
+}
+
+// El número recortado de la línea de base a la altura de las mayúsculas: así el centrado es el de los dígitos y no el
+// del renglón de la fuente (que deja más lugar arriba y lo bajaba ~0,5-0,75 px). Sin soporte, queda el renglón.
+.digits {
+  display: block;
+  text-box: trim-both cap alphabetic;
+}
+
+.visuallyHidden {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}

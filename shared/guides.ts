@@ -19,7 +19,7 @@ export type GuideCity = (typeof GUIDE_CITIES)[number]
  * La página de un barrio (/guides/<ciudad>/<barrio>) existe recién con este mínimo de guías publicadas de ese barrio
  * (publicadas y con algún lugar publicado: las que tienen página). Antes, 404 y fuera del sitemap y de "Barrios".
  */
-export const MIN_NEIGHBORHOOD_GUIDES = 3
+export const MIN_NEIGHBORHOOD_GUIDES = 1
 
 /** Mínimo de lugares publicados para publicar una guía. */
 export const MIN_GUIDE_PLACES = 4
