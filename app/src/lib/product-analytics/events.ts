@@ -1,3 +1,5 @@
+import type { ExampleKind } from "@/lib/search-examples/search-examples";
+
 /**
  * Tracking plan de la analítica de producto (Mixpanel): los únicos eventos y propiedades que se pueden mandar. El
  * documento para personas es `app/docs/tracking-plan.md`; si cambia algo acá, cambia allá (y, si es un dato nuevo, la
@@ -8,14 +10,15 @@
 
 /**
  * Cómo empezó la búsqueda (search_submitted). Ninguno coincide con un valor de `tab` (all, eat, bars, cafes, desserts).
+ * `example`: un chip de "¿Buscás otra cosa?" (ficha o guía), una frase armada por nosotros.
  * `filter` e `intent_tab` sólo aparecen al llegar a /search desde otra página (los filtros y las pestañas de la home):
  * dentro de /search, cambiar un filtro o una pestaña no es una búsqueda nueva (filter_changed, intent_tab_selected).
  */
-export const SEARCH_ORIGINS = ["search_bar", "dish", "home_row", "link", "guide", "filter", "intent_tab", "similar"] as const;
+export const SEARCH_ORIGINS = ["search_bar", "dish", "home_row", "link", "guide", "filter", "intent_tab", "similar", "example"] as const;
 export type SearchOrigin = (typeof SEARCH_ORIGINS)[number];
 
 /** Orígenes que siempre son una búsqueda nueva, aunque ya se esté en /search (otro texto en el buscador). */
-export const NEW_SEARCH_ORIGINS: ReadonlySet<SearchOrigin> = new Set(["search_bar", "dish", "home_row", "guide"]);
+export const NEW_SEARCH_ORIGINS: ReadonlySet<SearchOrigin> = new Set(["search_bar", "dish", "home_row", "guide", "example"]);
 
 /** Quién interpretó el texto (`InterpretationSource` de server/search/search.ts, con `shortcut` → `dictionary`). */
 export const RESOLVED_BY = ["dictionary", "llm", "name", "fallback", "filters"] as const;
@@ -118,6 +121,13 @@ export type ProductEvents = {
   location_permission: { result: "granted" | "denied"; surface: LocationSurface };
   welcome_completed: { cards: string[] };
   welcome_skipped: { step: "intro" | "cards" | "places" };
+
+  /** El bloque "¿Buscás otra cosa?" entró en pantalla (una vez por página vista). count: cuántos chips. */
+  search_examples_viewed: { page_type: "place" | "guide"; slug: string; count: number };
+  /** Un chip de búsqueda de ejemplo. query: la frase armada por nosotros (no la escribió la persona). position: desde 1. */
+  search_example_clicked: { page_type: "place" | "guide"; slug: string; kind: ExampleKind; position: number; query: string };
+  /** El toast del primer guardado (sale una sola vez por navegador). */
+  save_hint_shown: { origin: PlaceOrigin };
 };
 
 export type ProductEvent = keyof ProductEvents;
@@ -152,6 +162,9 @@ export const PRODUCT_EVENTS = [
   "location_permission",
   "welcome_completed",
   "welcome_skipped",
+  "search_examples_viewed",
+  "search_example_clicked",
+  "save_hint_shown",
 ] as const satisfies readonly ProductEvent[];
 
 /** Máximo del texto de búsqueda que se manda. */

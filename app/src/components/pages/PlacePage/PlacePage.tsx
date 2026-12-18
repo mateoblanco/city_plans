@@ -26,6 +26,9 @@ import PlacePageSkeleton from "./PlacePageSkeleton/PlacePageSkeleton";
 import PlaceSummary from "./PlaceSummary/PlaceSummary";
 import SimilarPlaces from "./SimilarPlaces/SimilarPlaces";
 import { similarSeeAll } from "./utils/similar-see-all";
+import SearchExamples from "@/components/SearchExamples/SearchExamples";
+import { searchExamples } from "@/lib/search-examples/search-examples";
+import { placeKind } from "@/server/search/personal";
 import { placeChips } from "./utils/place-options";
 import { jsonLdScript, placeJsonLd } from "./utils/structured-data";
 import { mapLikelyAboveFold } from "./utils/static-map";
@@ -66,6 +69,9 @@ const Details = async (props: DetailsProps) => {
   const chips = placeChips(place);
   // "Ver más" de Lugares similares: la búsqueda del mismo tipo en el mismo barrio (null sin tipo).
   const seeAll = similarSeeAll({ iconCategory: place.icon_category, categories: place.categories, neighborhoodId: place.neighborhood_id, neighborhood: data.neighborhood });
+  // "¿Buscás otra cosa?": búsquedas de ejemplo con el tipo, las categorías, los tags y el barrio del lugar. Sin tipo, nada.
+  const kind = placeKind({ iconCategory: place.icon_category, categories: place.categories });
+  const examples = kind ? searchExamples({ kind, categories: place.categories, tags: place.tags, neighborhood: data.neighborhood }) : [];
   const contact = {
     instagramHandle: instagramHandle(place.instagram),
     popularHref: instagramPopularHref(place.name),
@@ -150,6 +156,9 @@ const Details = async (props: DetailsProps) => {
                   neighborhoodId={place.neighborhood_id}
                 />
               </Suspense>
+              {/* Puro: no espera nada. Similares llega después y lo empuja hacia abajo, pero está debajo de la primera
+                  pantalla. */}
+              <SearchExamples examples={examples} pageType="place" slug={place.slug} />
             </div>
           </div>
         </div>

@@ -8,6 +8,8 @@ export type GuidePlaceRow = {
   name: string
   neighborhoodId: string
   categories: string[]
+  /** Los tags del lugar (momentos incluidos): las búsquedas de ejemplo de la guía usan los que comparte la mitad. */
+  tags: string[]
   iconCategory: IconCategory | null
   logoKey: string | null
   logoBgColor: string | null
@@ -17,7 +19,7 @@ export type GuidePlaceRow = {
 
 /** Los lugares de la guía que siguen publicados (los borrados o despublicados no vuelven). */
 export const GUIDE_PLACES_SQL = `
-  select p.id::text as id, p.slug, p.name, p.neighborhood_id as "neighborhoodId", p.categories, p.icon_category as "iconCategory",
+  select p.id::text as id, p.slug, p.name, p.neighborhood_id as "neighborhoodId", p.categories, p.tags, p.icon_category as "iconCategory",
     p.logo_key as "logoKey", p.logo_bg_color as "logoBgColor",
     ST_Y(p.location::geometry) as lat, ST_X(p.location::geometry) as lng
   from places p

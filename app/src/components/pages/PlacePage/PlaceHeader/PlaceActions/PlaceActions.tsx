@@ -2,7 +2,8 @@
 
 import Button from "@/components/base/Button/Button";
 import { toggleSaved, useIsSaved } from "@/components/pages/SearchPage/utils/saved";
-import { track } from "@/components/Tracking/utils/track";
+import { originFor, track } from "@/components/Tracking/utils/track";
+import { maybeShowSaveHint } from "@/components/pages/SearchPage/utils/save-hint";
 import { trackSaveToggle } from "@/components/ProductAnalytics/utils/saved";
 import styles from "./PlaceActions.module.scss";
 
@@ -35,7 +36,10 @@ const PlaceActions = (props: Props) => {
         // Con el origen de la vista de esta ficha.
         if (!toggleSaved(props.placeId)) return;
         track(props.placeId, isSaved ? "unsave" : "save");
-        trackSaveToggle({ id: props.placeId, slug: props.slug }, !isSaved);
+        const { origin } = originFor(props.placeId);
+        trackSaveToggle({ id: props.placeId, slug: props.slug }, !isSaved, origin);
+        // La primera vez que se guarda: el toast que explica para qué sirve.
+        maybeShowSaveHint(!isSaved, origin);
       }}
     />
   );

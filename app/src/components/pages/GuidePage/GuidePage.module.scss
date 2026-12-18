@@ -17,6 +17,17 @@
   }
 }
 
+// "¿Buscás otra cosa?", después de la lista. En desktop, del ancho de la columna de la lista (el mapa queda a la
+// derecha): no se estira a todo el ancho.
+.examples {
+  margin-top: 40px;
+  max-width: 680px;
+
+  @include media(md) {
+    margin-top: 56px;
+  }
+}
+
 // "Más guías" (GuideRow ya trae su padding lateral, 16 / 48 px): se come el padding de .page para que el título y las
 // tarjetas queden alineados con la lista. En mobile, el padding de abajo de .page (96 px) deja la fila por encima del
 // botón fijo "Ver mapa".

@@ -1,0 +1,84 @@
+@use '../../../styles/breakpoints' as *;
+
+// Abajo y centrado en mobile (sobre la zona segura de iOS); abajo a la derecha desde md. Por encima del panel de
+// resultados y de los diálogos.
+.viewport {
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  left: 16px;
+  margin: 0 auto;
+  max-width: 420px;
+  position: fixed;
+  right: 16px;
+  z-index: 30;
+
+  @include media(md) {
+    bottom: 24px;
+    left: auto;
+    margin: 0;
+    right: 24px;
+    width: 420px;
+  }
+}
+
+// Fondo oscuro y texto claro (los controles invertidos). Entra subiendo un poco y sale desvaneciéndose.
+.toast {
+  align-items: flex-start;
+  background-color: var(--color-text);
+  border-radius: 12px;
+  box-shadow: var(--shadow-panel);
+  box-sizing: border-box;
+  color: var(--color-text-inverse);
+  display: flex;
+  gap: 12px;
+  padding: 12px 8px 12px 16px;
+  transition:
+    transform 200ms var(--ease-out),
+    opacity 200ms var(--ease-out);
+
+  &[data-starting-style] {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  &[data-ending-style] {
+    opacity: 0;
+  }
+
+  // Si quedó uno de más (limit), se oculta.
+  &[data-limited] {
+    display: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.description {
+  flex: 1;
+  font-size: 15px;
+  line-height: 22px;
+  margin: 0;
+  padding: 2px 0;
+}
+
+// X de 32 px dentro del toast; el área táctil se extiende con el padding del toast.
+.close {
+  align-items: center;
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  color: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  flex: none;
+  height: 32px;
+  justify-content: center;
+  padding: 0;
+  width: 32px;
+
+  &:focus-visible {
+    outline: 2px solid var(--color-text-inverse);
+    outline-offset: 0;
+  }
+}

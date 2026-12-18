@@ -8,6 +8,7 @@ import { jsonLdScript } from "../PlacePage/utils/structured-data";
 import GuideHeader from "./GuideHeader/GuideHeader";
 import GuidePlaces from "./GuidePlaces/GuidePlaces";
 import GuideRow from "@/components/GuideRow/GuideRow";
+import SearchExamples from "@/components/SearchExamples/SearchExamples";
 import { guideItemListJsonLd } from "./utils/structured-data";
 import styles from "./GuidePage.module.scss";
 import GuideViewed from "@/components/ProductAnalytics/GuideViewed/GuideViewed";
@@ -49,6 +50,12 @@ export const GuideView = (props: ViewProps) => {
           />
         }
       />
+      {/* "¿Buscás otra cosa?": búsquedas de ejemplo con lo que comparten sus lugares. Con menos de 2, nada. */}
+      {props.data.examples.length > 0 && (
+        <div className={styles.examples}>
+          <SearchExamples examples={props.data.examples} pageType="guide" slug={guide.slug} />
+        </div>
+      )}
       {/* "Más guías": hasta 4 relacionadas, sin la actual (relatedGuides). Sin otras guías, nada. */}
       {props.data.related.length > 0 && (
         <div className={styles.more}>

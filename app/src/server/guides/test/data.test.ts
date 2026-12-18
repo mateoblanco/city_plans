@@ -43,8 +43,16 @@ const guideRow = (row: Row) => ({
   places: row.places.map((id) => ({ id, text: `Texto ${id}` })),
 })
 
+// Los cafés comparten work (4 de 4) y quiet (2 de 4: la mitad justa); afternoon_snack lo tiene uno solo.
+const PLACE_TAGS: Record<string, string[]> = {
+  'cafe-1': ['work', 'quiet', 'afternoon_snack'],
+  'cafe-2': ['work', 'quiet'],
+  'cafe-3': ['work'],
+  'cafe-4': ['work'],
+}
+
 const placeRow = (id: string) => ({
-  id, slug: id, name: id.toUpperCase(), neighborhoodId: 'CORDON', categories: ['cafe'], iconCategory: null, logoKey: null, logoBgColor: null,
+  id, slug: id, name: id.toUpperCase(), neighborhoodId: 'CORDON', categories: ['cafe'], tags: PLACE_TAGS[id] ?? [], iconCategory: null, logoKey: null, logoBgColor: null,
   lat: -34.9, lng: -56.17,
 })
 
@@ -88,6 +96,14 @@ describe('las guías se leen de la base', () => {
     expect(page?.breadcrumb.map((crumb) => crumb.href)).toEqual(['/guides/montevideo', '/guides/montevideo/cordon', '/guides/montevideo/cafes-donde-nadie-te-apura'])
     // Sólo pide las publicadas (status = 'published': el segundo parámetro es false).
     expect(query.mock.calls.find(([text]) => text === GUIDES_SQL)?.[1]).toEqual(['montevideo', false])
+  })
+
+  it('las búsquedas de ejemplo usan lo que comparte al menos la mitad de los lugares publicados', async () => {
+    const { getGuidePage } = await import('../page-data')
+    const page = await getGuidePage('cafes-donde-nadie-te-apura')
+    expect(page?.examples.map((example) => example.query)).toEqual(['café para trabajar en Cordón', 'café para charlar', 'café abierto ahora'])
+    // Una guía de toda la ciudad, sin tags compartidos: un solo chip ("abierto ahora"), así que nada.
+    expect((await getGuidePage('sushi-para-una-cita'))?.examples).toEqual([])
   })
 
   it('un borrador no existe sin la vista previa; una guía sin lugares publicados, tampoco', async () => {

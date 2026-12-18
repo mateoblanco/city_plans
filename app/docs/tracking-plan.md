@@ -67,6 +67,7 @@ Valores de `origin` (ninguno coincide con un valor de `tab`, y `events.test.ts` 
 | `filter` | Un filtro de la barra de la home que lleva a `/search`. |
 | `intent_tab` | Una pestaña de la home que lleva a `/search` (antes se llamaba `tab`). |
 | `similar` | El "Ver más" de Lugares similares en la ficha (`similar_see_all_clicked`). |
+| `example` | Un chip de "¿Buscás otra cosa?" en la ficha o en la guía (`search_example_clicked`). Siempre es una búsqueda nueva, aunque ya se esté en `/search`. |
 | `link` | Ninguno de los anteriores: URL directa, link compartido, recarga o un link desde otra página. |
 
 `filter` e `intent_tab` solo aparecen al llegar a `/search`: dentro de `/search` esos toques no generan
@@ -78,6 +79,7 @@ Valores de `origin` (ninguno coincide con un valor de `tab`, y `events.test.ts` 
 | --- | --- | --- |
 | `place_viewed` | La ficha se muestra (en un efecto y visible; nunca en el render del servidor ni en el prefetch). | `place_id`, `slug`.<br>`origin`: `search`, `home`, `saved`, `similar`, `branch`, `guide` o `direct`, el de la popularidad propia.<br>`row`: el id de la fila de la home o el slug de la guía; si no, `null`. |
 | `place_saved` / `place_unsaved` | El corazón de la card o "Guardar" de la ficha. | `place_id`, `slug`, `origin`. |
+| `save_hint_shown` | El toast del primer guardado ("Guardado. Lo tenés en la home…"): sale una sola vez por navegador, la primera vez que se guarda con el corazón de una card o de la ficha. No sale si ya había otros guardados ni después de la bienvenida con lugares elegidos. | `origin`: el mismo de `place_saved`. |
 | `directions_clicked` | El link "Google Maps" de la ficha o la imagen del mapa en mobile (click o click del medio). | `place_id`, `slug`. |
 | `share_clicked` | "Compartir". | `place_id`, `slug`.<br>`method`: `native` (menú del teléfono), `copy` ("Copiar link", o copia sin Web Share API) o `whatsapp`. |
 | `external_link_clicked` | Los links de contacto. | `place_id`, `slug`.<br>`link`: `instagram`, `web` o `whatsapp`. `phone` está previsto, pero la ficha no muestra el teléfono. |
@@ -94,6 +96,8 @@ Valores de `origin` (ninguno coincide con un valor de `tab`, y `events.test.ts` 
 | `dish_clicked` | Un plato de la home. | `dish`: el nombre que se muestra (`Pizza`). |
 | `guide_viewed` | Una guía se muestra. La vista previa de borradores no cuenta. | `guide`: el slug. |
 | `guide_place_clicked` | Un lugar de una guía. | `place_id`, `slug`.<br>`guide`.<br>`position`: el número del lugar en la guía. |
+| `search_examples_viewed` | El bloque "¿Buscás otra cosa?" (ficha, debajo de Lugares similares; guía, después de la lista) entra en pantalla, con la mitad visible. Una vez por página vista. | `page_type`: `place` o `guide`.<br>`slug`: el de la ficha o la guía.<br>`count`: cuántos chips tiene (de 2 a 4). |
+| `search_example_clicked` | Un chip de "¿Buscás otra cosa?". El `search_submitted` que sigue sale con `origin: example`. | `page_type`, `slug`.<br>`kind`: `attribute` (tipo + tag en el barrio), `moment` (momento en el barrio), `occasion` (tipo + otro tag, en toda la ciudad) u `open` (abierto ahora).<br>`position`: el puesto del chip, desde 1.<br>`query`: la frase del chip, armada por nosotros (no la escribió la persona). |
 
 ## Configuración
 

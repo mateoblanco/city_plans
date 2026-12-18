@@ -142,6 +142,8 @@ describe('origen de la búsqueda', () => {
     expect(takeSearchOrigin()).toBe('link')
     track('chip_removed', { filter: 'sub', chip: 'cocktails', from_text: true })
     expect(takeSearchOrigin()).toBe('filter')
+    track('search_example_clicked', { page_type: 'place', slug: 'uno', kind: 'open', position: 4, query: 'café abierto ahora' })
+    expect(takeSearchOrigin()).toBe('example')
   })
 
   it('búsqueda nueva: al llegar a /search o con otro texto; los refinamientos dentro de /search no', () => {
@@ -153,6 +155,8 @@ describe('origen de la búsqueda', () => {
     expect(isNewSearch('intent_tab')).toBe(false)
     // Otro texto en el buscador sí.
     expect(isNewSearch('search_bar')).toBe(true)
+    // Un chip de búsqueda de ejemplo siempre es una búsqueda nueva.
+    expect(isNewSearch('example')).toBe(true)
     // Salir a una ficha y volver a /search (por un link) es una llegada.
     noteNavigation('/place/uno')
     expect(isNewSearch('link')).toBe(true)

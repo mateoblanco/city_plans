@@ -9,6 +9,7 @@ const row = (id: string): GuidePlaceRow => ({
   name: id.toUpperCase(),
   neighborhoodId: 'CORDON',
   categories: ['cafe'],
+  tags: [],
   iconCategory: null,
   logoKey: `${id}.webp`,
   logoBgColor: null,

@@ -6,6 +6,7 @@ import { toggleSaved, useIsSaved } from "../../../utils/saved";
 import type { EventOrigin } from "@shared/events.ts";
 import { track } from "@/components/Tracking/utils/track";
 import { trackSaveToggle } from "@/components/ProductAnalytics/utils/saved";
+import { maybeShowSaveHint } from "../../../utils/save-hint";
 
 type Props = {
   placeId: string;
@@ -40,6 +41,8 @@ const SaveButton = (props: Props) => {
         if (!toggleSaved(props.placeId)) return;
         track(props.placeId, isSaved ? "unsave" : "save", { origin: props.origin, row: props.originRow ?? null });
         trackSaveToggle({ id: props.placeId, slug: props.slug }, !isSaved, props.origin);
+        // La primera vez que se guarda: el toast que explica para qué sirve.
+        maybeShowSaveHint(!isSaved, props.origin);
       }}
     />
   );

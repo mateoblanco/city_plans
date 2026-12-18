@@ -2,6 +2,7 @@ import { cacheLife, cacheTag } from 'next/cache'
 import { neighborhoodDisplayName } from '@shared/neighborhood-names.ts'
 import { label } from '@shared/tags.ts'
 import type { IconCategory } from '@shared/icon-categories.ts'
+import { searchExamples, type SearchExample } from '@/lib/search-examples/search-examples'
 import { getSql } from '../db'
 import { logoUrl } from '../search/logo'
 import { activeNeighborhoods, findGuide, guideBreadcrumb, liveGuides, type GuideCrumb } from './catalog'
@@ -36,6 +37,15 @@ export type GuidePageData = {
   places: GuidePagePlace[]
   /** "Más guías": hasta 4 guías publicadas relacionadas, sin la actual (relatedGuides), como tarjetas. Vacío: no se muestra. */
   related: GuideCardData[]
+  /** "¿Buscás otra cosa?": de 2 a 4 búsquedas de ejemplo con el grupo, el barrio y lo que comparten sus lugares; o []. */
+  examples: SearchExample[]
+}
+
+/** Lo que tiene al menos la mitad de las listas (tags o categorías de los lugares), en el orden en que aparece. */
+export function sharedByHalf(lists: readonly (readonly string[])[]): string[] {
+  const counts = new Map<string, number>()
+  for (const list of lists) for (const item of new Set(list)) counts.set(item, (counts.get(item) ?? 0) + 1)
+  return [...counts].filter(([, count]) => count * 2 >= lists.length).map(([item]) => item)
 }
 
 /**
@@ -48,12 +58,24 @@ async function buildGuidePage(guide: Guide, guides: readonly Guide[]): Promise<G
   const ids = [...new Set([guide, ...related].flatMap((entry) => entry.places.map((place) => place.id)))]
   const rows = ids.length > 0 ? ((await getSql().query(GUIDE_PLACES_SQL, [ids])) as GuidePlaceRow[]) : []
   const active = activeNeighborhoods(guides)
+  const assembled = assembleGuidePlaces(guide.places, rows)
+  const neighborhoodLabel = guide.neighborhood ? (neighborhoodDisplayName(guide.neighborhood) ?? guide.neighborhood) : null
   return {
     related: related.flatMap((entry) => guideCard(entry, rows, logoUrl) ?? []),
     guide,
-    neighborhoodLabel: guide.neighborhood ? (neighborhoodDisplayName(guide.neighborhood) ?? guide.neighborhood) : null,
+    neighborhoodLabel,
     breadcrumb: guideBreadcrumb(guide, active),
-    places: assembleGuidePlaces(guide.places, rows).map(({ number, text, photo, row }) => ({
+    // Sólo con lugares publicados: los tags y categorías que comparte al menos la mitad (dentro de la caché).
+    examples:
+      assembled.length > 0
+        ? searchExamples({
+            kind: guide.group,
+            categories: sharedByHalf(assembled.map(({ row }) => row.categories)),
+            tags: sharedByHalf(assembled.map(({ row }) => row.tags)),
+            neighborhood: neighborhoodLabel,
+          })
+        : [],
+    places: assembled.map(({ number, text, photo, row }) => ({
       id: row.id,
       number,
       slug: row.slug,

@@ -34,6 +34,9 @@ const SAMPLES: { [E in ProductEvent]: ProductEvents[E] } = {
   location_permission: { result: 'granted', surface: 'home_map' },
   welcome_completed: { cards: ['itau'] },
   welcome_skipped: { step: 'cards' },
+  search_examples_viewed: { page_type: 'place', slug: 'uno', count: 4 },
+  search_example_clicked: { page_type: 'guide', slug: 'cafes-en-cordon', kind: 'attribute', position: 1, query: 'café para trabajar en Cordón' },
+  save_hint_shown: { origin: 'guide' },
 }
 
 const keysOf = (value: unknown): string[] =>

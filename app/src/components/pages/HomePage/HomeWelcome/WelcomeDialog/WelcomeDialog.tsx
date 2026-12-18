@@ -10,6 +10,7 @@ import DiscountChoices from "@/components/DiscountChoices/DiscountChoices";
 import type { DiscountProvider } from "@/components/DiscountChoices/utils/options";
 import { readMyCards, setMyCards } from "@/components/pages/SearchPage/utils/my-cards";
 import { addSaved } from "@/components/pages/SearchPage/utils/saved";
+import { markSaveHintDone } from "@/components/pages/SearchPage/utils/save-hint";
 import { markWelcomeDone, notifyWelcomeClosed } from "../utils/welcome";
 import { track } from "@/lib/product-analytics/track";
 import WelcomeIntro from "./WelcomeIntro/WelcomeIntro";
@@ -73,6 +74,8 @@ const WelcomeDialog = (props: Props) => {
 
   const done = () => {
     const saved = places.length > 0 && addSaved(places);
+    // Ya leyó para qué sirve guardar: el toast del primer guardado no sale.
+    if (saved) markSaveHintDone();
     finish(saved || savedCards.current, true);
   };
 

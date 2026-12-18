@@ -1,0 +1,76 @@
+@use '../../styles/breakpoints' as *;
+
+// Como PlaceSection: título y contenido, separados 16 px.
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.title {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 28px;
+}
+
+.description {
+  color: var(--color-text-subtle);
+  font-size: 15px;
+  line-height: 22px;
+}
+
+// Los chips hacen wrap: cada uno ocupa el ancho de su frase (en mobile, hasta el ancho de la columna).
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  > li {
+    max-width: 100%;
+  }
+}
+
+// Base: NeighborhoodChip (píldora blanca, borde de los filtros, 44 px de alto: el área táctil es el chip entero).
+.chip {
+  align-items: center;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  box-sizing: border-box;
+  color: var(--color-text);
+  display: inline-flex;
+  font-size: 15px;
+  font-weight: 500;
+  gap: 8px;
+  line-height: 20px;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 10px 16px;
+  text-decoration: none;
+  transition: background-color 100ms ease, border-color 150ms var(--ease-out);
+
+  @include hover {
+    &:hover {
+      background-color: var(--color-surface-hover);
+      border-color: var(--color-selected);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.icon {
+  color: var(--color-text-subtle);
+  flex: none;
+}

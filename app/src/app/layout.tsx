@@ -5,6 +5,7 @@ import { trackEvents } from "@/server/events/config";
 import TrackingEnabled from "@/components/Tracking/TrackingEnabled/TrackingEnabled";
 import WebAnalytics from "@/components/WebAnalytics/WebAnalytics";
 import ProductAnalytics from "@/components/ProductAnalytics/ProductAnalytics";
+import LazyToaster from "@/components/base/Toast/LazyToaster";
 import { productAnalytics } from "@/server/product-analytics/config";
 import '@/styles/reset.scss';
 import '@/styles/global.scss';
@@ -46,6 +47,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <div className="root">
           {children}
         </div>
+        {/* Los toasts (el del primer guardado): el Toaster baja recién con el primero. */}
+        <LazyToaster />
         {/* Visitas, páginas vistas y Web Vitals en el dashboard de Vercel, sin el texto de búsqueda en la URL. En local no envía. */}
         <WebAnalytics />
         {/* Popularidad: sólo con TRACK_EVENTS=true (Production) se carga el envío de eventos. */}
