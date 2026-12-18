@@ -9,6 +9,7 @@ import type { CandidateFilters, CandidateRow, DishMode, FilterGroup, NameMatch, 
 import { summarizeCost, type CostEntry, type SearchCost } from './cost'
 import { collapseBranches, type Collapsed } from './branches'
 import { savedFirst, savedIdsIn } from './saved-first'
+import { emptyTraits, sharedTraits, type SharedTraits } from './shared-traits'
 import { requestedCuisines } from './cuisines'
 import { buildChips, type Chip } from './chips'
 import { applyDictionary, interpretRowPhrase, interpretWithDictionary, mentionsParents, NEGATIONS } from './dictionary'
@@ -228,6 +229,11 @@ export type SearchResponse = {
   relaxed: { what: NoticeKind; message: string }[]
   /** Con cero resultados: los chips de dieta o exclude que hay que sacar para que aparezcan lugares. */
   suggestedRemovals: Chip[]
+  /**
+   * Lo que comparten los primeros resultados (o, sin resultados, los de "Cerca de"): tags y tipo, para las
+   * búsquedas de ejemplo de "¿Buscás otra cosa?" (`searchResultExamples`). No va en cada card.
+   */
+  shared: SharedTraits
   /** Dónde se buscó (lo que muestra el filtro "Dónde"); ask: hay que pedir la ubicación y no hay resultados. */
   location: SearchLocation
   /** Ubicación con la que se buscó (ya redondeada), para el punto del mapa; sólo con cerca mío. */
@@ -610,6 +616,7 @@ export async function runSearch(rawQuery: string, deps: SearchDeps, options: Sea
       nearbyOnly: null,
       relaxed: [],
       suggestedRemovals: [],
+      shared: emptyTraits(),
       location,
       near: null,
       resolvedBy: resolvedByOf(source),
@@ -1017,6 +1024,7 @@ export async function runSearch(rawQuery: string, deps: SearchDeps, options: Sea
     nearbyOnly: nearbyView ? { title: nearbyTitle(wanted), label: nearbyLabel(wanted) } : null,
     relaxed,
     suggestedRemovals,
+    shared: sharedTraits(fused.length > 0 ? fused : nearbyItems),
     location: location.kind === 'near' && chosenRadius !== null ? { ...location, radiusM: chosenRadius } : location,
     near: origin,
     resolvedBy: resolvedByOf(source),

@@ -46,6 +46,9 @@ export type ActiveFilters = Partial<Record<FilterKey, string[]>>;
 /** Origen de la ficha: el de la popularidad propia (`@shared/events.ts`). */
 export type PlaceOrigin = "search" | "home" | "saved" | "similar" | "branch" | "direct" | "guide";
 
+/** Dónde está el bloque "¿Buscás otra cosa?": la ficha, la guía o el final de /search (también con cero resultados). */
+export type ExamplesPage = "place" | "guide" | "search";
+
 /** El tipo de lugar (`PlaceKind` de server/search/personal.ts): la intención de la búsqueda de "Ver más" de los similares. */
 export type PlaceKindId = "eat" | "cafes" | "bars" | "desserts";
 
@@ -122,10 +125,13 @@ export type ProductEvents = {
   welcome_completed: { cards: string[] };
   welcome_skipped: { step: "intro" | "cards" | "places" };
 
-  /** El bloque "¿Buscás otra cosa?" entró en pantalla (una vez por página vista). count: cuántos chips. */
-  search_examples_viewed: { page_type: "place" | "guide"; slug: string; count: number };
+  /**
+   * El bloque "¿Buscás otra cosa?" entró en pantalla (una vez por página vista o, en /search, por búsqueda). count:
+   * cuántos chips. slug: el de la ficha o la guía; null en /search.
+   */
+  search_examples_viewed: { page_type: ExamplesPage; slug: string | null; count: number };
   /** Un chip de búsqueda de ejemplo. query: la frase armada por nosotros (no la escribió la persona). position: desde 1. */
-  search_example_clicked: { page_type: "place" | "guide"; slug: string; kind: ExampleKind; position: number; query: string };
+  search_example_clicked: { page_type: ExamplesPage; slug: string | null; kind: ExampleKind; position: number; query: string };
   /** El toast del primer guardado (sale una sola vez por navegador). */
   save_hint_shown: { origin: PlaceOrigin };
 };

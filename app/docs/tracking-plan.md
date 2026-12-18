@@ -67,7 +67,7 @@ Valores de `origin` (ninguno coincide con un valor de `tab`, y `events.test.ts` 
 | `filter` | Un filtro de la barra de la home que lleva a `/search`. |
 | `intent_tab` | Una pestaña de la home que lleva a `/search` (antes se llamaba `tab`). |
 | `similar` | El "Ver más" de Lugares similares en la ficha (`similar_see_all_clicked`). |
-| `example` | Un chip de "¿Buscás otra cosa?" en la ficha o en la guía (`search_example_clicked`). Siempre es una búsqueda nueva, aunque ya se esté en `/search`. |
+| `example` | Un chip de "¿Buscás otra cosa?" en la ficha, en la guía o al final de `/search` (`search_example_clicked`). Siempre es una búsqueda nueva, aunque ya se esté en `/search`. |
 | `link` | Ninguno de los anteriores: URL directa, link compartido, recarga o un link desde otra página. |
 
 `filter` e `intent_tab` solo aparecen al llegar a `/search`: dentro de `/search` esos toques no generan
@@ -96,8 +96,8 @@ Valores de `origin` (ninguno coincide con un valor de `tab`, y `events.test.ts` 
 | `dish_clicked` | Un plato de la home. | `dish`: el nombre que se muestra (`Pizza`). |
 | `guide_viewed` | Una guía se muestra. La vista previa de borradores no cuenta. | `guide`: el slug. |
 | `guide_place_clicked` | Un lugar de una guía. | `place_id`, `slug`.<br>`guide`.<br>`position`: el número del lugar en la guía. |
-| `search_examples_viewed` | El bloque "¿Buscás otra cosa?" (ficha, debajo de Lugares similares; guía, después de la lista) entra en pantalla, con la mitad visible. Una vez por página vista. | `page_type`: `place` o `guide`.<br>`slug`: el de la ficha o la guía.<br>`count`: cuántos chips tiene (de 2 a 4). |
-| `search_example_clicked` | Un chip de "¿Buscás otra cosa?". El `search_submitted` que sigue sale con `origin: example`. | `page_type`, `slug`.<br>`kind`: `attribute` (tipo + tag en el barrio), `moment` (momento en el barrio), `occasion` (tipo + otro tag, en toda la ciudad) u `open` (abierto ahora).<br>`position`: el puesto del chip, desde 1.<br>`query`: la frase del chip, armada por nosotros (no la escribió la persona). |
+| `search_examples_viewed` | El bloque "¿Buscás otra cosa?" (ficha, debajo de Lugares similares; guía, después de la lista; `/search`, debajo de "No hay más resultados" o del aviso de cero resultados) entra en pantalla, con la mitad visible. Una vez por página vista; en `/search`, una vez por búsqueda. | `page_type`: `place`, `guide` o `search`.<br>`slug`: el de la ficha o la guía; `null` en `/search`.<br>`count`: cuántos chips tiene (de 2 a 4; en `/search`, hasta 6). |
+| `search_example_clicked` | Un chip de "¿Buscás otra cosa?". El `search_submitted` que sigue sale con `origin: example` (también dentro de `/search`: es una búsqueda nueva). | `page_type`, `slug`.<br>`kind`: `attribute` (tipo + tag en el barrio), `moment` (momento en el barrio), `occasion` (tipo + otro tag, en toda la ciudad), `open` (abierto ahora) o `explore` (otro tipo de lugar; sólo en `/search`).<br>`position`: el puesto del chip, desde 1.<br>`query`: la frase del chip, armada por nosotros (no la escribió la persona). |
 
 ## Configuración
 

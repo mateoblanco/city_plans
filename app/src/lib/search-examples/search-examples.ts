@@ -1,13 +1,15 @@
+import { normalize } from "@shared/tags.ts";
 import { searchHref } from "@/components/pages/SearchPage/utils/search-href";
 import type { PlaceKindId } from "@/lib/product-analytics/events";
 
 /**
- * Búsquedas de ejemplo ("¿Buscás otra cosa?", en la ficha y en la guía): frases armadas con los datos del lugar o de la
+ * Búsquedas de ejemplo ("¿Buscás otra cosa?", en la ficha, la guía y al final de /search): frases armadas con los datos del lugar o de la
  * guía, para mostrar que en la app se puede buscar lo que quieras. Puro (sin React ni servidor). Cada frase la resuelve
  * el diccionario (`interpretWithDictionary`, sin modelo) y ninguna dice "cerca de acá" ni "cerca mío" (pediría la
  * ubicación): lo exige `test/search-examples.test.ts`. Si una frase falla, se cambia la frase, no el diccionario.
  */
-export type ExampleKind = "attribute" | "moment" | "occasion" | "open";
+/** explore: una búsqueda de otro tipo de lugar (sólo en /search, para abrir el abanico). */
+export type ExampleKind = "attribute" | "moment" | "occasion" | "open" | "explore";
 export type SearchExample = { kind: ExampleKind; query: string; href: string };
 
 type Gender = "m" | "f";
@@ -92,6 +94,17 @@ const MOMENT_ORDER: Readonly<Record<PlaceKindId, readonly string[]>> = {
   eat: ["dinner", "lunch", "brunch", "late_night", "breakfast", "afternoon_snack", "drinks"],
 };
 
+/**
+ * Lo que tiene al menos `share` (de 0 a 1) de las listas (tags o categorías de varios lugares), en el orden en que
+ * aparece. La guía usa la mitad; los resultados de una búsqueda, un tercio.
+ */
+export function sharedAtLeast(lists: readonly (readonly string[])[], share: number): string[] {
+  if (lists.length === 0) return [];
+  const counts = new Map<string, number>();
+  for (const list of lists) for (const item of new Set(list)) counts.set(item, (counts.get(item) ?? 0) + 1);
+  return [...counts].filter(([, count]) => count >= lists.length * share).map(([item]) => item);
+}
+
 const MAX_EXAMPLES = 4;
 const MIN_EXAMPLES = 2;
 
@@ -128,12 +141,81 @@ export function searchExamples(input: Input): SearchExample[] {
     { kind: "open", query: openPhrase(noun) },
   ];
 
-  const seen = new Set<string>();
+  return pick(candidates, MAX_EXAMPLES);
+}
+
+type Candidate = { kind: ExampleKind; query: string | null };
+
+/** Las primeras `max` sin repetir (comparadas normalizadas, también contra `skip`); con menos de `min`, []. */
+function pick(candidates: readonly Candidate[], max: number, skip: readonly string[] = [], min = MIN_EXAMPLES): SearchExample[] {
+  const seen = new Set(skip.map(normalize));
   const examples: SearchExample[] = [];
   for (const { kind, query } of candidates) {
-    if (!query || seen.has(query) || examples.length >= MAX_EXAMPLES) continue;
-    seen.add(query);
+    if (!query || seen.has(normalize(query)) || examples.length >= max) continue;
+    seen.add(normalize(query));
     examples.push({ kind, query, href: searchHref({ q: query }) });
   }
-  return examples.length >= MIN_EXAMPLES ? examples : [];
+  return examples.length >= min ? examples : [];
+}
+
+/** Una búsqueda por tipo para abrir el abanico en /search (en toda la ciudad: nunca queda vacía). */
+export const EXPLORE_PHRASES: Readonly<Record<PlaceKindId, string>> = {
+  eat: "parrilla para ir con amigos",
+  cafes: "café para trabajar",
+  bars: "bar con música en vivo",
+  desserts: "heladería abierta ahora",
+};
+
+const EXPLORE_ORDER: readonly PlaceKindId[] = ["eat", "cafes", "bars", "desserts"];
+const MAX_RESULT_EXAMPLES = 6;
+const MAX_RELATED = 4;
+const MIN_BEFORE_OPEN = 4;
+
+type ResultInput = {
+  /** La intención de la búsqueda o, sin ella, el tipo más frecuente de los resultados. */
+  kind: PlaceKindId;
+  /** Las que pidió la búsqueda (para el sustantivo: "parrilla"); [] usa el del tipo. */
+  categories: readonly string[];
+  /** Los que comparten los resultados, sin los que la búsqueda ya pidió. */
+  tags: readonly string[];
+  /** Con un solo barrio pedido, su nombre visible; si no (cerca mío, zona, varios, todo Montevideo), null. */
+  neighborhood: string | null;
+  /** El texto de la búsqueda: ningún chip la repite. */
+  query: string;
+  /** La búsqueda ya pide "abierto ahora": no se ofrece. */
+  openNow: boolean;
+};
+
+/**
+ * "¿Buscás otra cosa?" al final de /search (y con cero resultados): hasta 6 chips. Primero hasta 4 relacionados con la
+ * búsqueda, con lo que comparten sus resultados (el tipo con el 1.er tag en el barrio, un momento en el barrio, el tipo
+ * con el 2.º tag en toda la ciudad, el tipo con el 3.er tag en el barrio); después 2 de otros tipos (`explore`, en toda
+ * la ciudad; 3 con menos de 2 relacionados) y, si quedan menos de 4, "<tipo> abierto ahora". Sin repetir la búsqueda actual. Con menos de 2, [].
+ */
+export function searchResultExamples(input: ResultInput): SearchExample[] {
+  const noun = nounFor(input.kind, input.categories);
+  const where = input.neighborhood ? ` en ${input.neighborhood}` : "";
+  const tags = new Set(input.tags);
+  const phrases = TAG_PHRASES.filter((entry) => tags.has(entry.tag)).map((entry) => tagPhrase(entry.phrase, noun.gender));
+  const momentTag = MOMENT_ORDER[input.kind].find((tag) => tags.has(tag) && !(tag === "drinks" && noun.word === "bar"));
+  const moment = MOMENT_PHRASES.find((entry) => entry.tag === momentTag);
+
+  const related = pick(
+    [
+      { kind: "attribute", query: phrases[0] ? `${noun.word} ${phrases[0]}${where}` : null },
+      { kind: "moment", query: moment ? `${moment.phrase}${where}` : null },
+      { kind: "occasion", query: phrases[1] ? `${noun.word} ${phrases[1]}` : null },
+      { kind: "attribute", query: phrases[2] ? `${noun.word} ${phrases[2]}${where}` : null },
+    ],
+    MAX_RELATED,
+    [input.query],
+    0,
+  );
+  // Con casi nada relacionado (cero resultados, o resultados sin tags en común), un tipo más.
+  const explore: Candidate[] = EXPLORE_ORDER.filter((kind) => kind !== input.kind)
+    .slice(0, related.length < 2 ? 3 : 2)
+    .map((kind) => ({ kind: "explore", query: EXPLORE_PHRASES[kind] }));
+  const candidates: Candidate[] = [...related, ...explore];
+  if (related.length + explore.length < MIN_BEFORE_OPEN && !input.openNow) candidates.push({ kind: "open", query: openPhrase(noun) });
+  return pick(candidates, MAX_RESULT_EXAMPLES, [input.query]);
 }

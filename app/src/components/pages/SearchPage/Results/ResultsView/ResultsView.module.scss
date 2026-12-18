@@ -72,6 +72,11 @@
   gap: 12px;
 }
 
+// "¿Buscás otra cosa?": debajo de "No hay más resultados" o del aviso de cero resultados, alineado con la lista.
+.examples {
+  padding-top: 8px;
+}
+
 // Sin grupos no hay StickyHeader que ponga el aire de arriba.
 .ungrouped {
   padding-top: 24px;

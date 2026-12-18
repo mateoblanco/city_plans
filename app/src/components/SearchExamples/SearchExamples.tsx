@@ -1,5 +1,6 @@
 import Link from "next/link";
 import SearchIcon from "@/assets/search.svg";
+import type { ExamplesPage } from "@/lib/product-analytics/events";
 import { trackAttrs } from "@/lib/product-analytics/track";
 import type { SearchExample } from "@/lib/search-examples/search-examples";
 import ExamplesViewed from "./ExamplesViewed/ExamplesViewed";
@@ -9,16 +10,21 @@ import styles from "./SearchExamples.module.scss";
 const chipText = (query: string) => query.charAt(0).toLocaleUpperCase("es") + query.slice(1);
 
 type Props = {
-  /** De `searchExamples`: de 2 a 4, o [] (no se muestra). */
+  /** De `searchExamples` (2 a 4) o `searchResultExamples` (2 a 6); [] no se muestra. */
   examples: SearchExample[];
-  pageType: "place" | "guide";
-  /** El slug de la ficha o de la guía (analítica). */
-  slug: string;
+  pageType: ExamplesPage;
+  /** El slug de la ficha o de la guía (analítica); null en /search. */
+  slug: string | null;
+  /**
+   * En /search, la búsqueda (su URL): search_examples_viewed sale una vez por búsqueda, aunque la lista no se vuelva a
+   * montar. En la ficha y la guía, una vez por página vista.
+   */
+  viewKey?: string;
 };
 
 /**
- * "¿Buscás otra cosa?": de 2 a 4 búsquedas de ejemplo armadas con los datos del lugar o de la guía, para mostrar que se
- * puede buscar lo que quieras. Cada chip es un link a /search sin prefetch (la búsqueda es dinámica y pesada). Server
+ * "¿Buscás otra cosa?": búsquedas de ejemplo armadas con los datos del lugar, de la guía o de los resultados de una
+ * búsqueda, para mostrar que se puede buscar lo que quieras. Cada chip es un link a /search sin prefetch (la búsqueda es dinámica y pesada). Server
  * component: sólo ExamplesViewed (search_examples_viewed al entrar en pantalla) es de cliente.
  */
 const SearchExamples = (props: Props) => {
@@ -52,7 +58,7 @@ const SearchExamples = (props: Props) => {
           </li>
         ))}
       </ul>
-      <ExamplesViewed pageType={props.pageType} slug={props.slug} count={props.examples.length} />
+      <ExamplesViewed key={props.viewKey} pageType={props.pageType} slug={props.slug} count={props.examples.length} />
     </section>
   );
 };

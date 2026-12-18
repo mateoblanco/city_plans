@@ -2,7 +2,7 @@ import { cacheLife, cacheTag } from 'next/cache'
 import { neighborhoodDisplayName } from '@shared/neighborhood-names.ts'
 import { label } from '@shared/tags.ts'
 import type { IconCategory } from '@shared/icon-categories.ts'
-import { searchExamples, type SearchExample } from '@/lib/search-examples/search-examples'
+import { searchExamples, sharedAtLeast, type SearchExample } from '@/lib/search-examples/search-examples'
 import { getSql } from '../db'
 import { logoUrl } from '../search/logo'
 import { activeNeighborhoods, findGuide, guideBreadcrumb, liveGuides, type GuideCrumb } from './catalog'
@@ -41,13 +41,6 @@ export type GuidePageData = {
   examples: SearchExample[]
 }
 
-/** Lo que tiene al menos la mitad de las listas (tags o categorías de los lugares), en el orden en que aparece. */
-export function sharedByHalf(lists: readonly (readonly string[])[]): string[] {
-  const counts = new Map<string, number>()
-  for (const list of lists) for (const item of new Set(list)) counts.set(item, (counts.get(item) ?? 0) + 1)
-  return [...counts].filter(([, count]) => count * 2 >= lists.length).map(([item]) => item)
-}
-
 /**
  * La página de una guía ya encontrada: sus lugares publicados, numerados, y las tarjetas de "Más guías". Los lugares de
  * la guía y de las relacionadas salen en una sola consulta (sólo datos propios). `guides`: la lista de donde salen los
@@ -70,8 +63,8 @@ async function buildGuidePage(guide: Guide, guides: readonly Guide[]): Promise<G
       assembled.length > 0
         ? searchExamples({
             kind: guide.group,
-            categories: sharedByHalf(assembled.map(({ row }) => row.categories)),
-            tags: sharedByHalf(assembled.map(({ row }) => row.tags)),
+            categories: sharedAtLeast(assembled.map(({ row }) => row.categories), 0.5),
+            tags: sharedAtLeast(assembled.map(({ row }) => row.tags), 0.5),
             neighborhood: neighborhoodLabel,
           })
         : [],

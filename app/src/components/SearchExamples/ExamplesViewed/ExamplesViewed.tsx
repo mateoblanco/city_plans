@@ -1,17 +1,19 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import type { ExamplesPage } from "@/lib/product-analytics/events";
 import { track } from "@/lib/product-analytics/track";
 
 type Props = {
-  pageType: "place" | "guide";
-  slug: string;
+  pageType: ExamplesPage;
+  slug: string | null;
   count: number;
 };
 
 /**
  * search_examples_viewed: la primera vez que el bloque "¿Buscás otra cosa?" entra en pantalla (la mitad visible), una
- * sola vez por página vista. Observa su contenedor (la sección). Sin IntersectionObserver no manda nada.
+ * sola vez por página vista (en /search, por búsqueda: SearchExamples le pone la búsqueda de key). Observa su
+ * contenedor (la sección). Sin IntersectionObserver no manda nada.
  */
 const ExamplesViewed = (props: Props) => {
   const ref = useRef<HTMLSpanElement>(null);

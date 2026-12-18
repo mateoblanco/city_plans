@@ -2,7 +2,18 @@ import { describe, expect, it } from "vitest";
 import { interpretWithDictionary } from "@/server/search/dictionary";
 import { mentionsNearMe } from "@/server/search/interpretation";
 import { normalizeQuery } from "@/server/search/normalize";
-import { CATEGORY_NOUNS, KIND_NOUNS, MOMENT_PHRASES, TAG_PHRASES, openPhrase, searchExamples, tagPhrase } from "../search-examples";
+import {
+  CATEGORY_NOUNS,
+  EXPLORE_PHRASES,
+  KIND_NOUNS,
+  MOMENT_PHRASES,
+  TAG_PHRASES,
+  openPhrase,
+  searchExamples,
+  searchResultExamples,
+  sharedAtLeast,
+  tagPhrase,
+} from "../search-examples";
 
 const nouns = [...new Map([...Object.values(CATEGORY_NOUNS), ...Object.values(KIND_NOUNS)].map((noun) => [noun.word, noun])).values()];
 
@@ -16,6 +27,7 @@ const allPhrases = [
   ),
   ...MOMENT_PHRASES.flatMap(({ phrase }) => [phrase, `${phrase} en Cordón`]),
   ...nouns.map(openPhrase),
+  ...Object.values(EXPLORE_PHRASES),
 ];
 
 describe("searchExamples: frases", () => {
@@ -75,5 +87,48 @@ describe("searchExamples", () => {
       expect(examples.length).toBeLessThanOrEqual(4);
       expect(new Set(examples.map((example) => example.query)).size).toBe(examples.length);
     }
+  });
+});
+
+describe("sharedAtLeast", () => {
+  it("lo que tiene al menos esa parte de las listas, en el orden en que aparece", () => {
+    const lists = [["work", "quiet"], ["work"], ["quiet", "outdoor"], ["work"]];
+    expect(sharedAtLeast(lists, 0.5)).toEqual(["work", "quiet"]);
+    expect(sharedAtLeast(lists, 1 / 3)).toEqual(["work", "quiet"]);
+    expect(sharedAtLeast(lists, 0.25)).toEqual(["work", "quiet", "outdoor"]);
+    expect(sharedAtLeast([], 0.5)).toEqual([]);
+  });
+});
+
+describe("searchResultExamples (final de /search)", () => {
+  const base = { kind: "cafes" as const, categories: ["cafe"], neighborhood: "Cordón", query: "café en Cordón", openNow: false };
+
+  it("relacionados en el barrio y dos de otros tipos", () => {
+    const examples = searchResultExamples({ ...base, tags: ["work", "outdoor", "wifi", "breakfast"] });
+    expect(examples.map((example) => [example.kind, example.query])).toEqual([
+      ["attribute", "café para trabajar en Cordón"],
+      ["moment", "desayuno en Cordón"],
+      ["occasion", "café al aire libre"],
+      ["attribute", "café con wifi en Cordón"],
+      ["explore", "parrilla para ir con amigos"],
+      ["explore", "bar con música en vivo"],
+    ]);
+  });
+
+  it("no repite la búsqueda actual (aunque cambien mayúsculas o tildes)", () => {
+    const examples = searchResultExamples({ ...base, kind: "bars", categories: ["bar"], tags: [], query: "Bar con musica en vivo", neighborhood: null });
+    expect(examples.map((example) => example.query)).toEqual(["parrilla para ir con amigos", "café para trabajar", "heladería abierta ahora", "bar abierto ahora"]);
+  });
+
+  it("sin barrio (cerca mío, zona) ninguna frase lleva \"en …\"", () => {
+    const examples = searchResultExamples({ ...base, neighborhood: null, tags: ["work", "quiet", "afternoon_snack"] });
+    expect(examples.length).toBe(5);
+    for (const example of examples) expect(example.query).not.toMatch(/ en (?!vivo)/);
+  });
+
+  it("con pocos relacionados completa con abierto ahora, salvo que la búsqueda ya lo pida", () => {
+    // Sin relacionados, 3 de otros tipos.
+    expect(searchResultExamples({ ...base, tags: [] }).map((example) => example.kind)).toEqual(["explore", "explore", "explore", "open"]);
+    expect(searchResultExamples({ ...base, tags: [], openNow: true }).map((example) => example.kind)).toEqual(["explore", "explore", "explore"]);
   });
 });

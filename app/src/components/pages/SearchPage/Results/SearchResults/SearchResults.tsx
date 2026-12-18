@@ -10,6 +10,8 @@ import { searchHref } from "../../utils/search-href";
 import { toSearchOptions, toSearchUrl, type Params } from "../../utils/search-params";
 import { searchHeading, searchTitleInput } from "../../utils/search-title";
 import { searchSummary } from "../../utils/search-analytics";
+import { resultExamples } from "../../utils/result-examples";
+import SearchExamples from "@/components/SearchExamples/SearchExamples";
 
 /** Con debug: puntajes de cada resultado, su similitud y por qué pasó el corte por relevancia. */
 function cardScores(response: SearchResponse): Map<string, CardDebug> | null {
@@ -55,6 +57,9 @@ const SearchResults = async (props: Props) => {
       </>
     );
   }
+  const state = toSearchUrl(props.params);
+  // "¿Buscás otra cosa?": al final de la lista y con cero resultados (server component, armado acá). Sin chips, nada.
+  const examples = resultExamples(response, props.params.query);
   return (
     <>
       {/* h1 para lectores de pantalla y buscadores (el título del <head> es el mismo): no cambia el diseño. */}
@@ -69,9 +74,10 @@ const SearchResults = async (props: Props) => {
         scores={cardScores(response)}
         near={response.near}
         zone={location.kind === "zone" ? location.bounds : null}
-        state={toSearchUrl(props.params)}
+        state={state}
         neighborhoodChips={neighborhoodChips}
         analytics={searchSummary(response, props.params)}
+        examples={examples.length > 0 ? <SearchExamples examples={examples} pageType="search" slug={null} viewKey={searchHref(state)} /> : null}
       >
         {response.debug && <DebugPanel debug={response.debug} chips={interpreted.chips} bar={response.bar} response={response} />}
       </ResultsView>

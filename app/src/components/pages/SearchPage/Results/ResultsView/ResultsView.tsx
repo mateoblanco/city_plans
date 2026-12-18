@@ -42,6 +42,8 @@ type Props = {
   neighborhoodChips?: ChipRef[];
   /** Para la analítica de producto (search_submitted): lo arma el server con la respuesta. */
   analytics?: SearchSummary;
+  /** "¿Buscás otra cosa?" (renderizado en el server): debajo de "No hay más resultados" y con cero resultados. */
+  examples?: ReactNode;
   /** El panel de debug, renderizado en el server. */
   children?: ReactNode;
 };
@@ -120,7 +122,11 @@ const ResultsView = (props: Props) => {
       )}
 
       {props.results.length === 0 ? (
-        <div className={styles.empty}>{props.notices.length === 0 && !nearby && <p>No encontramos lugares para esta búsqueda.</p>}</div>
+        <div className={styles.empty}>
+          {props.notices.length === 0 && !nearby && <p>No encontramos lugares para esta búsqueda.</p>}
+          {/* Sin "Cerca de": los chips van acá. Con "Cerca de", al final, debajo de "No hay más resultados". */}
+          {!nearby && props.examples && <div className={styles.examples}>{props.examples}</div>}
+        </div>
       ) : nearbyOnly ? (
         // "Ver todos" de "Cerca de": la lista bajo su título, de a 12 con "Ver más".
         <ResultSections
@@ -157,7 +163,12 @@ const ResultsView = (props: Props) => {
           }}
         />
       ) : (
-        anyResults && <EndOfResults />
+        anyResults && (
+          <>
+            <EndOfResults />
+            {props.examples && <div className={styles.examples}>{props.examples}</div>}
+          </>
+        )
       )}
 
       {props.children}
